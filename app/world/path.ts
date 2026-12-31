@@ -8,7 +8,7 @@ const NAME: [number, number][] = [
   [4.36, .96], [4.48, .97], [4.5, .5], [4.62, .1], [4.86, .06], [5.1, .42], [5.28, 1.1], [5.4, 1.78], [5.52, 1.78], [5.52, 1.1], [5.54, .45], [5.68, .08], [5.94, .08],
   [6.24, .5], [6.52, 1.2], [6.66, 1.9], [6.54, 2.24], [6.36, 2.02], [6.32, 1.3], [6.32, .5], [6.35, .06], [6.44, .1], [6.5, .55], [6.72, .94], [7, .98], [7.16, .7], [7.18, .3], [7.32, .04], [7.65, .04],
 ];
-export const SCALE = 3.5;
+const SCALE = 3.5;
 const MIDDLE = 3.25;
 const place = ([x, y]: readonly [number, number]): Spot => ({ x: (x - MIDDLE) * SCALE, z: -(y - .45) * SCALE });
 
@@ -87,7 +87,7 @@ export function headingAt(along: number) {
 
 export const NAME_END = nearest(place([7.65, .04]).x, place([7.65, .04]).z).along;
 
-export interface Station { id: string; along: number; prop: Spot; ground: string; /** Height the camera looks at. */ lift: number }
+interface Station { id: string; along: number; prop: Spot; ground: string; /** Height the camera looks at. */ lift: number }
 const station = (id: string, ground: string, prop: [number, number], stop: [number, number], lift = 1.2): Station =>
   ({ id, ground, lift, prop: { x: prop[0], z: prop[1] }, along: nearest(stop[0], stop[1]).along });
 

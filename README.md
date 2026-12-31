@@ -4,7 +4,7 @@ A portfolio for Y Sri Sai Sujith. A line-following robot writes “sujith” in 
 
 The robot is modelled on AutoStrider, the Arduino line follower Sujith’s team built.
 
-Built with Next.js 16, React 19, TypeScript, Three.js and Tailwind CSS. Every model is made in code, so there are no 3D files to download.
+Built with Next.js 16, React 19, TypeScript and Three.js. Every model is made in code, so there are no 3D files to download.
 
 ## Run it
 

@@ -1,7 +1,7 @@
 // A small port of ArrivalMonitor in orbit-edge-x (orbit_edge/arrival/monitor.py).
 export type ArrivalStatus = "waiting" | "arrived" | "missing" | "late" | "unverifiable";
 
-export interface Watch {
+interface Watch {
   status: ArrivalStatus;
   deadline: number;
   /** Set once the next camera has been down, and never cleared. */

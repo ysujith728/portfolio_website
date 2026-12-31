@@ -28,15 +28,15 @@ export const EXPERIENCE = [{
 }];
 
 export const SKILLS: SkillGroup[] = [
-  { title: "Programming languages", skills: ["Java", "C", "Python", "JavaScript", "TypeScript"], projects: ["orbit-edge-x", "axiom", "lightup"] },
-  { title: "Backend", skills: ["REST API design", "FastAPI", "Node.js", "Express.js"], projects: ["nyc-taxi-insight-agent", "globeradio"] },
-  { title: "Frontend", skills: ["React.js", "HTML", "CSS", "Vite"], projects: ["orbit-edge-x", "sciverify"] },
-  { title: "Databases", skills: ["SQL", "PostgreSQL", "SQLite", "DuckDB", "Prisma ORM", "Supabase", "Relational database design"], projects: ["nyc-taxi-insight-agent", "globeradio"] },
-  { title: "AI and language models", skills: ["LangChain", "LangGraph", "RAG", "FAISS", "Hugging Face embeddings", "LLM integration"], projects: ["nyc-taxi-insight-agent", "saferoute-cds", "groq-chatbot-rag"] },
-  { title: "Security", skills: ["Authentication", "TOTP-based 2FA", "Password hashing", "Session management"], projects: ["orbit-edge-x"] },
-  { title: "Data processing", skills: ["Pandas", "Parquet"], projects: ["nyc-taxi-insight-agent", "netguard"] },
-  { title: "Development tools", skills: ["Git", "GitHub", "Linux", "VS Code", "Figma", "Docker"], projects: ["orbit-edge-x"] },
-  { title: "AI tools", skills: ["Google Antigravity", "GitHub Copilot", "ChatGPT", "Claude", "Google Gemini"], projects: [] },
+  { title: "Programming languages", skills: ["Java", "C", "Python", "JavaScript", "TypeScript"] },
+  { title: "Backend", skills: ["REST API design", "FastAPI", "Node.js", "Express.js"] },
+  { title: "Frontend", skills: ["React.js", "HTML", "CSS", "Vite"] },
+  { title: "Databases", skills: ["SQL", "PostgreSQL", "SQLite", "DuckDB", "Prisma ORM", "Supabase", "Relational database design"] },
+  { title: "AI and language models", skills: ["LangChain", "LangGraph", "RAG", "FAISS", "Hugging Face embeddings", "LLM integration"] },
+  { title: "Security", skills: ["Authentication", "TOTP-based 2FA", "Password hashing", "Session management"] },
+  { title: "Data processing", skills: ["Pandas", "Parquet"] },
+  { title: "Development tools", skills: ["Git", "GitHub", "Linux", "VS Code", "Figma", "Docker"] },
+  { title: "AI tools", skills: ["Google Antigravity", "GitHub Copilot", "ChatGPT", "Claude", "Google Gemini"] },
 ];
 
 export const CERTIFICATIONS = [

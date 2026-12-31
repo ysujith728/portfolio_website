@@ -1,10 +1,7 @@
-export type DemoId = "arrival" | "sql" | "line";
-
 export interface Project {
   id: string;
   title: string;
   summary: string;
-  featured?: boolean;
   /** What a visitor could actually run or see today. */
   status: string;
   team: string;
@@ -19,12 +16,9 @@ export interface Project {
   repo?: string;
   live?: { url: string; label: string };
   image?: { src: string; alt: string; width: number; height: number };
-  demo?: DemoId;
 }
 
 export interface SkillGroup {
   title: string;
   skills: string[];
-  /** Projects whose source shows these skills in use. */
-  projects: string[];
 }

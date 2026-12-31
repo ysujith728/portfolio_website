@@ -1,4 +1,18 @@
-@import "tailwindcss";
+/* Plain starting styles, so every element looks the same in each browser. */
+@layer reset {
+  *, ::before, ::after, ::backdrop { box-sizing: border-box; margin: 0; padding: 0; border: 0 solid; }
+  html { -webkit-text-size-adjust: 100%; -webkit-tap-highlight-color: transparent; }
+  h1, h2, h3 { font-size: inherit; font-weight: inherit; }
+  a { color: inherit; text-decoration: inherit; }
+  b, strong { font-weight: bolder; }
+  small { font-size: 80%; }
+  ul { list-style: none; }
+  img, svg, canvas { display: block; vertical-align: middle; }
+  img { max-width: 100%; height: auto; }
+  button, input, textarea { font: inherit; letter-spacing: inherit; color: inherit; border-radius: 0; background-color: transparent; }
+  textarea { resize: vertical; }
+  [hidden] { display: none !important; }
+}
 
 :root { --ground: #ffc629; --ink: #17181c; --soft: #565a66; --gutter: clamp(16px, 3.2vw, 52px); --sheet: clamp(420px, 41vw, 620px); }
 html { scroll-behavior: smooth; background: var(--ground); }

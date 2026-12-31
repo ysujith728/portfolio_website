@@ -1,14 +1,14 @@
 import * as THREE from "three";
 import { decide, type Move } from "../lib/lineFollower";
-import { ball, clearPaint, group, paint } from "./kit";
+import { clearPaint, group } from "./kit";
 import { CROSSBAR, DOTS, LENGTH, LINE, NAME_END, START_GROUND, STATIONS, STEP, headingAt, nearest, pointAt, type Spot } from "./path";
 import { BUILDERS, component } from "./props";
 import { createRobot } from "./robot";
 
 /** The part of the canvas that no text covers, in pixels. */
-export interface Frame { left: number; top: number; right: number; bottom: number }
+interface Frame { left: number; top: number; right: number; bottom: number }
 export interface Report { ground: string; along: number; near?: string; left: boolean; right: boolean; move: Move }
-export interface Controls { gas: number; turn: number }
+interface Controls { gas: number; turn: number }
 
 const TAPE = .62, FOV = 30;
 const clamp = THREE.MathUtils.clamp, smooth = THREE.MathUtils.smoothstep;
@@ -87,7 +87,6 @@ export function createWorld(canvas: HTMLCanvasElement, options: { reduced: boole
     model.rotation.y = random() * 6;
     parts.push({ model, x, z, vx: 0, vz: 0 });
   }
-  ball(scene, paint("#ffffff"), .01, 0, -5, 0);
 
   const { robot, spin, sense } = createRobot(scene);
   robot.scale.setScalar(1.08);

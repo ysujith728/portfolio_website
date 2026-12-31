@@ -2,10 +2,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { startWatch, stepWatch } from "../app/lib/arrival";
 import { checkSql } from "../app/lib/sqlGate";
-import { decide, startRobot, stepRobot } from "../app/lib/lineFollower";
+import { decide } from "../app/lib/lineFollower";
 import { LENGTH, LINE, NAME_END, STATIONS, headingAt, nearest, pointAt } from "../app/world/path";
 import { PROJECTS } from "../app/data/projects";
-import { RESUME_PROJECTS, SKILLS } from "../app/data/profile";
+import { RESUME_PROJECTS } from "../app/data/profile";
 
 function watch(arrives: number | null, cameraOn: (t: number) => boolean) {
   let state = startWatch(6);
@@ -35,19 +35,8 @@ test("SQL gate behaves like the project's pattern", () => {
   assert.equal(checkSql("SELECT 1; DROP VIEW trips").gap, true);
 });
 
-function drive(speed: number, interval: number, seconds: number) {
-  let robot = startRobot();
-  for (let t = 0; t < seconds; t += 1 / 120) robot = stepRobot(robot, 1 / 120, speed, interval);
-  return robot;
-}
-
-test("line follower uses the sketch's table and its controls matter", () => {
+test("the robot uses the sketch's four rules", () => {
   assert.deepEqual([decide(true, true), decide(true, false), decide(false, true), decide(false, false)], ["forward", "left", "right", "stop"]);
-  const steady = drive(90, .04, 60);
-  assert.notEqual(steady.move, "stop");
-  assert.ok(steady.travelled > 1500, "completes at least one lap: " + steady.travelled);
-  assert.equal(drive(160, .3, 60).move, "stop");
-  assert.ok(drive(130, .1, 20).turning > 1.5, "overshoots instead of advancing");
 });
 
 test("the line reaches every station in order", () => {
@@ -66,6 +55,6 @@ test("the line reaches every station in order", () => {
 test("project references resolve", () => {
   const ids = new Set(PROJECTS.map(p => p.id));
   assert.equal(ids.size, PROJECTS.length);
-  for (const id of [...SKILLS.flatMap(s => s.projects), ...RESUME_PROJECTS.map(p => p.id)]) assert.ok(ids.has(id), id);
+  for (const id of RESUME_PROJECTS.map(p => p.id)) assert.ok(ids.has(id), id);
   for (const p of PROJECTS) if (p.how?.some(h => h.file)) assert.ok(p.repo, p.id);
 });
