@@ -1,242 +1,98 @@
 "use client";
 
-import React, { useState } from "react";
-import { PORTFOLIO_PROJECTS } from "../../data/projects";
-import { ExternalLink, Layers, Zap, CheckCircle2, Play, Sparkles } from "lucide-react";
-import { GithubIcon } from "../Icons/GithubIcon";
-import { soundEngine } from "../../lib/sound";
-import { AutoStriderSimulation } from "../Projects/AutoStriderSimulation";
-import { SciVerifySandbox } from "../Projects/SciVerifySandbox";
+import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
+import { ArrowUpRight, FileCode2 } from "lucide-react";
+import { PROJECTS, findProject } from "../../data/projects";
+import type { DemoId, Project } from "../../types/portfolio";
+import { ArrivalDemo } from "../Demos/ArrivalDemo";
+import { LineFollowerDemo } from "../Demos/LineFollowerDemo";
+import { SqlGateDemo } from "../Demos/SqlGateDemo";
 
-export const ProjectsSection: React.FC = () => {
-  const [activeCategory, setActiveCategory] = useState<string>("All");
-  const [activeViewMode, setActiveViewMode] = useState<"catalog" | "strider" | "sciverify">("catalog");
+const groups = [
+  { title: "Main projects", items: PROJECTS.filter(project => project.featured) },
+  { title: "More work", items: PROJECTS.filter(project => !project.featured) },
+];
 
-  const categories = ["All", "AI & ML", "Robotics & IoT", "Systems & Web"];
+function Demo({ id, reducedMotion }: { id: DemoId; reducedMotion: boolean }) {
+  if (id === "arrival") return <ArrivalDemo reducedMotion={reducedMotion} />;
+  if (id === "sql") return <SqlGateDemo />;
+  return <LineFollowerDemo reducedMotion={reducedMotion} />;
+}
 
-  const filteredProjects =
-    activeCategory === "All"
-      ? PORTFOLIO_PROJECTS
-      : PORTFOLIO_PROJECTS.filter((p) => p.category === activeCategory);
+function CaseStudy({ project, reducedMotion }: { project: Project; reducedMotion: boolean }) {
+  return (
+    <>
+      <p className="lead">{project.summary}</p>
+      <div className="actions">
+        {project.repo && <a className="send-button" href={project.repo} target="_blank" rel="noopener noreferrer">View code <ArrowUpRight size={16} /></a>}
+        {project.live && <a className="text-link" href={project.live.url} target="_blank" rel="noopener noreferrer">{project.live.label} <ArrowUpRight size={16} /></a>}
+      </div>
+      <dl className="facts">
+        <div><dt>Status</dt><dd>{project.status}</dd></div>
+        <div><dt>Team</dt><dd>{project.team}</dd></div>
+        <div><dt>When</dt><dd>{project.when}</dd></div>
+      </dl>
+      {project.demo && <Demo id={project.demo} reducedMotion={reducedMotion} />}
+      <section><h4>What I did</h4><ul className="points">{project.mine.map(item => <li key={item}>{item}</li>)}</ul></section>
+      {project.how && <section><h4>How it works</h4>
+        <ul className="evidence">{project.how.map(({ text, file }) => (
+          <li key={text}>{text}{file && <a href={project.repo + "/blob/main/" + file} target="_blank" rel="noopener noreferrer"><FileCode2 size={15} /> {file.split("/").at(-1)}</a>}</li>
+        ))}</ul>
+      </section>}
+      {project.results && <section><h4>Measured</h4>
+        <ul className="results">{project.results.map(result => (
+          <li key={result.label}><strong>{result.value}</strong> {result.label}<small>{result.note}</small></li>
+        ))}</ul>
+      </section>}
+      {project.image && <Image className="shot" {...project.image} alt={project.image.alt} sizes="(max-width: 760px) 90vw, 760px" />}
+      <section><h4>Limits</h4><p>{project.limits}</p></section>
+      <section><h4>Built with</h4><p>{project.stack.join(", ")}</p></section>
+    </>
+  );
+}
+
+export function ProjectsSection({ projectId, reducedMotion }: { projectId?: string; reducedMotion: boolean }) {
+  const [selected, setSelected] = useState(() => findProject(projectId) ?? PROJECTS[0]);
+  const heading = useRef<HTMLHeadingElement>(null);
+
+  const moveFocus = useRef(false);
+
+  // The case study is rebuilt for each project, so focus its new heading after it renders.
+  useEffect(() => {
+    heading.current?.closest(".module-body")?.scrollTo({ top: 0 });
+    if (moveFocus.current) heading.current?.focus({ preventScroll: true });
+    moveFocus.current = false;
+  }, [selected]);
+
+  function choose(id: string, focus = false) {
+    moveFocus.current = focus;
+    setSelected(findProject(id)!);
+  }
 
   return (
-    <div className="space-y-6">
-      {/* Top Interactive Mode Selector */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3 font-mono text-xs">
-        <div className="flex items-center gap-1.5">
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playClick();
-              setActiveViewMode("catalog");
-            }}
-            className={`px-3 py-1.5 rounded-lg border transition-all cursor-pointer ${
-              activeViewMode === "catalog"
-                ? "border-cyan-400 bg-cyan-950/60 text-cyan-300 shadow-[0_0_15px_rgba(0,240,255,0.3)]"
-                : "border-slate-800 bg-slate-900/50 text-slate-400 hover:text-white"
-            }`}
-          >
-            PROJECT CATALOG ({PORTFOLIO_PROJECTS.length})
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playLock();
-              setActiveViewMode("strider");
-            }}
-            className={`px-3 py-1.5 rounded-lg border transition-all cursor-pointer flex items-center gap-1.5 ${
-              activeViewMode === "strider"
-                ? "border-emerald-400 bg-emerald-950/60 text-emerald-300 shadow-[0_0_15px_rgba(16,185,129,0.3)]"
-                : "border-slate-800 bg-slate-900/50 text-slate-400 hover:text-emerald-300"
-            }`}
-          >
-            <Zap className="w-3.5 h-3.5 text-emerald-400" />
-            <span>PID ROVER SIMULATOR</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => {
-              soundEngine.playLock();
-              setActiveViewMode("sciverify");
-            }}
-            className={`px-3 py-1.5 rounded-lg border transition-all cursor-pointer flex items-center gap-1.5 ${
-              activeViewMode === "sciverify"
-                ? "border-indigo-400 bg-indigo-950/60 text-indigo-300 shadow-[0_0_15px_rgba(99,102,241,0.3)]"
-                : "border-slate-800 bg-slate-900/50 text-slate-400 hover:text-indigo-300"
-            }`}
-          >
-            <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
-            <span>SCIVERIFY ENGINE</span>
-          </button>
-        </div>
-
-        {activeViewMode === "catalog" && (
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-slate-400 mr-1 text-[11px]">FILTER:</span>
-            {categories.map((cat) => (
-              <button
-                key={cat}
-                type="button"
-                onClick={() => {
-                  soundEngine.playClick();
-                  setActiveCategory(cat);
-                }}
-                className={`px-2 py-1 rounded text-[11px] border transition-all cursor-pointer ${
-                  activeCategory === cat
-                    ? "border-cyan-500/50 bg-cyan-900/40 text-cyan-200"
-                    : "border-slate-800 bg-black/40 text-slate-400 hover:text-slate-200"
-                }`}
-              >
-                {cat.toUpperCase()}
-              </button>
+    <div className="projects">
+      <nav aria-label="Choose a project">
+        {groups.map(group => (
+          <div key={group.title}>
+            <h3>{group.title}</h3>
+            {group.items.map(project => (
+              <button key={project.id} aria-current={project === selected || undefined} onClick={() => choose(project.id, true)}>{project.title}</button>
             ))}
           </div>
-        )}
-      </div>
-
-      {/* Render Selected Interactive Mode */}
-      {activeViewMode === "strider" && (
-        <div className="space-y-4">
-          <AutoStriderSimulation />
-          <button
-            type="button"
-            onClick={() => setActiveViewMode("catalog")}
-            className="text-xs font-mono text-cyan-400 hover:underline cursor-pointer"
-          >
-            ← RETURN TO FULL PROJECT CATALOG
-          </button>
-        </div>
-      )}
-
-      {activeViewMode === "sciverify" && (
-        <div className="space-y-4">
-          <SciVerifySandbox />
-          <button
-            type="button"
-            onClick={() => setActiveViewMode("catalog")}
-            className="text-xs font-mono text-cyan-400 hover:underline cursor-pointer"
-          >
-            ← RETURN TO FULL PROJECT CATALOG
-          </button>
-        </div>
-      )}
-
-      {activeViewMode === "catalog" && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-        {filteredProjects.map((project) => (
-          <div
-            key={project.id}
-            className="group relative flex flex-col justify-between rounded-xl border border-slate-800 hover:border-cyan-500/50 bg-slate-900/50 hover:bg-slate-900/80 p-5 transition-all duration-300"
-          >
-            <div>
-              {/* Header: Codename & Status */}
-              <div className="flex items-center justify-between font-mono text-[10px] mb-2.5">
-                <span className="text-cyan-400 bg-cyan-950/60 px-2 py-0.5 rounded border border-cyan-500/30">
-                  {project.codename}
-                </span>
-                <span className="flex items-center gap-1 text-emerald-400">
-                  <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
-                  {project.status}
-                </span>
-              </div>
-
-              {/* Title & Category */}
-              <h3 className="text-lg font-bold text-white group-hover:text-cyan-300 transition-colors">
-                {project.title}
-              </h3>
-              <p className="text-[11px] font-mono text-indigo-400 mb-3">
-                {project.category}
-              </p>
-
-              {/* Description */}
-              <p className="text-slate-300 text-xs leading-relaxed mb-4">
-                {project.description}
-              </p>
-
-              {/* Key Architecture Metrics */}
-              {project.metrics && project.metrics.length > 0 && (
-                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-4 bg-black/40 p-2 rounded-lg border border-slate-800/80">
-                  {project.metrics.map((m, idx) => (
-                    <div key={idx} className="font-mono text-[10px]">
-                      <span className="text-slate-400 block">{m.label}</span>
-                      <span className="text-cyan-300 font-semibold">{m.value}</span>
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            <div>
-              {/* Tech Stack Badges */}
-              <div className="flex flex-wrap gap-1.5 mb-3">
-                {project.techStack.map((tech) => (
-                  <span
-                    key={tech}
-                    className="text-[10px] font-mono px-2 py-0.5 rounded bg-slate-800 text-slate-300 border border-slate-700/60"
-                  >
-                    {tech}
-                  </span>
-                ))}
-              </div>
-
-              {/* Direct Interactive Demo Launchers for Featured Projects */}
-              {project.id === "auto-strider" && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playLock();
-                    setActiveViewMode("strider");
-                  }}
-                  className="w-full mb-3 flex items-center justify-center gap-2 py-1.5 rounded-lg border border-emerald-500/50 bg-emerald-950/40 hover:bg-emerald-900/60 text-emerald-300 font-mono text-xs cursor-pointer shadow-[0_0_15px_rgba(16,185,129,0.2)] transition-all"
-                >
-                  <Zap className="w-3.5 h-3.5 text-emerald-400" />
-                  <span>LAUNCH LIVE 2D PID SIMULATOR</span>
-                </button>
-              )}
-
-              {project.id === "sciverify" && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    soundEngine.playLock();
-                    setActiveViewMode("sciverify");
-                  }}
-                  className="w-full mb-3 flex items-center justify-center gap-2 py-1.5 rounded-lg border border-indigo-500/50 bg-indigo-950/40 hover:bg-indigo-900/60 text-indigo-300 font-mono text-xs cursor-pointer shadow-[0_0_15px_rgba(99,102,241,0.2)] transition-all"
-                >
-                  <Sparkles className="w-3.5 h-3.5 text-indigo-400" />
-                  <span>LAUNCH CITATION REASONING SANDBOX</span>
-                </button>
-              )}
-
-              {/* Actions */}
-              <div className="pt-3 border-t border-slate-800 flex items-center justify-between font-mono text-xs">
-                {project.githubUrl ? (
-                  <a
-                    href={project.githubUrl}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="flex items-center gap-1.5 text-cyan-400 hover:text-cyan-200 transition-colors"
-                  >
-                    <GithubIcon className="w-3.5 h-3.5" />
-                    <span>VIEW REPOSITORY</span>
-                  </a>
-                ) : (
-                  <span className="text-slate-400">PROPRIETARY SOURCE</span>
-                )}
-
-                <div className="flex items-center gap-1 text-[10px] text-slate-400">
-                  <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                  <span>SYSTEM VALIDATED</span>
-                </div>
-              </div>
-            </div>
-          </div>
         ))}
-      </div>
-      )}
+      </nav>
+      <label className="project-picker">Project
+        <select value={selected.id} onChange={event => choose(event.target.value)}>
+          {groups.map(group => <optgroup key={group.title} label={group.title}>
+            {group.items.map(project => <option key={project.id} value={project.id}>{project.title}</option>)}
+          </optgroup>)}
+        </select>
+      </label>
+      <article className="case" key={selected.id}>
+        <h3 ref={heading} tabIndex={-1}>{selected.title}</h3>
+        <CaseStudy project={selected} reducedMotion={reducedMotion} />
+      </article>
     </div>
   );
-};
-
+}

@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import "./console.css";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -19,21 +20,9 @@ export const viewport: Viewport = {
 };
 
 export const metadata: Metadata = {
-  title: "Y Sujith | Autonomous AI Robot Portfolio",
+  title: "Y Sujith, backend and AI developer",
   description:
-    "Interactive AI Agent Operating System and Developer Portfolio for Y Sujith (ysujith728). Specializing in Autonomous AI, Embedded Robotics, Visual SLAM, and High-Performance Systems.",
-  keywords: [
-    "Y Sujith",
-    "ysujith728",
-    "AI Engineer",
-    "Autonomous Robotics",
-    "SLAM",
-    "Webots",
-    "Arduino",
-    "Next.js",
-    "Three.js",
-    "Portfolio",
-  ],
+    "Portfolio of Y Sri Sai Sujith, a computer science student at Amrita Vishwa Vidyapeetham building backend, full-stack and AI software.",
   authors: [{ name: "Y Sujith", url: "https://github.com/ysujith728" }],
 };
 

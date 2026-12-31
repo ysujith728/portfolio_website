@@ -40,7 +40,7 @@ export const ToolProjectile: React.FC<ToolProjectileProps> = ({
   const [impactPos, setImpactPos] = useState<{ x: number; y: number }>({ x: targetPos.x, y: targetPos.y });
 
   const onImpactRef = useRef(onImpact);
-  onImpactRef.current = onImpact;
+  useEffect(() => { onImpactRef.current = onImpact; }, [onImpact]);
 
   useEffect(() => {
     // If reduced motion is requested, immediate impact
@@ -53,7 +53,7 @@ export const ToolProjectile: React.FC<ToolProjectileProps> = ({
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
-    if (!ctx) return;
+    if (!ctx) return onImpactRef.current();
 
     // Handle high DPI
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -70,7 +70,8 @@ export const ToolProjectile: React.FC<ToolProjectileProps> = ({
     );
 
     let progress = 0;
-    const durationMs = 650; // Dynamic ~650ms smooth flight
+    const durationMs = 340;
+    let arrived = false;
     let startTime: number | null = null;
     let animId: number;
 
@@ -135,7 +136,8 @@ export const ToolProjectile: React.FC<ToolProjectileProps> = ({
       }
 
       // Check arrival
-      if (progress >= 1 && !impactHappened) {
+      if (progress >= 1 && !arrived) {
+        arrived = true;
         setImpactHappened(true);
         setImpactPos({ x: targetPos.x, y: targetPos.y });
         soundEngine.playImpact();

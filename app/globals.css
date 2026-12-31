@@ -42,44 +42,6 @@ body {
   background: rgba(0, 240, 255, 0.7);
 }
 
-/* Holographic scanlines effect */
-.scanlines {
-  background: linear-gradient(
-    rgba(18, 16, 16, 0) 50%,
-    rgba(0, 0, 0, 0.25) 50%
-  );
-  background-size: 100% 4px;
-  pointer-events: none;
-}
-
-/* Ambient glow utility */
-.cyber-glow {
-  box-shadow: 0 0 25px rgba(0, 240, 255, 0.2), inset 0 0 15px rgba(0, 240, 255, 0.1);
-}
-
-/* Animation utilities */
-@keyframes pulseSlow {
-  0%, 100% { opacity: 0.3; transform: scale(1); }
-  50% { opacity: 0.7; transform: scale(1.05); }
-}
-
-.animate-pulse-slow {
-  animation: pulseSlow 4s ease-in-out infinite;
-}
-
-@keyframes impactShake {
-  0% { transform: translate(0, 0); }
-  20% { transform: translate(-3px, 2px) rotate(-0.3deg); }
-  40% { transform: translate(3px, -2px) rotate(0.3deg); }
-  60% { transform: translate(-2px, 1px); }
-  80% { transform: translate(1px, -1px); }
-  100% { transform: translate(0, 0); }
-}
-
-.animate-impact-shake {
-  animation: impactShake 0.22s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
-}
-
 /* Accessibility for prefers-reduced-motion */
 @media (prefers-reduced-motion: reduce) {
   *, ::before, ::after {

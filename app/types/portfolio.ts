@@ -1,62 +1,30 @@
-export interface ProjectItem {
+export type DemoId = "arrival" | "sql" | "line";
+
+export interface Project {
   id: string;
   title: string;
-  codename: string;
-  category: "AI & ML" | "Robotics & IoT" | "Systems & Web";
-  description: string;
-  longDescription: string;
-  techStack: string[];
-  status: "ONLINE" | "DEPLOYED" | "RESEARCH" | "PROTOTYPE";
-  githubUrl?: string;
-  liveUrl?: string;
-  metrics?: { label: string; value: string }[];
+  summary: string;
   featured?: boolean;
+  /** What a visitor could actually run or see today. */
+  status: string;
+  team: string;
+  when: string;
+  stack: string[];
+  /** Work the git history attributes to Sujith. */
+  mine: string[];
+  /** Mechanisms confirmed in source. `file` is a path in the repository. */
+  how?: { text: string; file?: string }[];
+  results?: { value: string; label: string; note: string }[];
+  limits: string;
+  repo?: string;
+  live?: { url: string; label: string };
+  image?: { src: string; alt: string; width: number; height: number };
+  demo?: DemoId;
 }
 
-export interface SkillCategory {
+export interface SkillGroup {
   title: string;
-  code: string;
-  skills: {
-    name: string;
-    level: number; // 0 to 100
-    category: string;
-    description: string;
-    icon?: string;
-  }[];
-}
-
-export interface ExperienceItem {
-  period: string;
-  role: string;
-  organization: string;
-  location: string;
-  highlights: string[];
-  technologies: string[];
-  status: "COMPLETED" | "CURRENT";
-}
-
-export interface EducationItem {
-  degree: string;
-  institution: string;
-  period: string;
-  score?: string;
-  details: string[];
-  coursework: string[];
-}
-
-export interface AchievementItem {
-  title: string;
-  category: string;
-  date: string;
-  description: string;
-  credential?: string;
-}
-
-export interface CertificationItem {
-  name: string;
-  issuer: string;
-  date: string;
-  credentialId?: string;
-  credentialUrl?: string;
   skills: string[];
+  /** Projects whose source shows these skills in use. */
+  projects: string[];
 }

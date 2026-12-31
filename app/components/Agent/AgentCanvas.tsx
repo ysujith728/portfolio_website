@@ -1,705 +1,262 @@
 "use client";
 
-import React, { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
-import { AgentState, ToolInfo } from "../../types/agent";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import type { AgentState, ToolInfo } from "../../types/agent";
 import { AgentFallback } from "./AgentFallback";
 
+type Point = { x: number; y: number };
 interface AgentCanvasProps {
   state: AgentState;
   activeTool: ToolInfo | null;
-  targetCoords: { x: number; y: number } | null;
-  onHandScreenPosition?: (pos: { x: number; y: number }) => void;
-  reducedMotion?: boolean;
+  targetCoords: Point | null;
+  onHandScreenPosition: (pos: Point) => void;
+  reducedMotion: boolean;
+  /** Stop drawing while a module covers the robot. */
+  paused: boolean;
 }
 
-export const AgentCanvas: React.FC<AgentCanvasProps> = ({
-  state,
-  activeTool,
-  targetCoords,
-  onHandScreenPosition,
-  reducedMotion = false,
-}) => {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [webGLError, setWebGLError] = useState(false);
+function createAgent(scene: THREE.Scene) {
+  const shell = new THREE.MeshStandardMaterial({ color: 0xeff5ff, roughness: .32, metalness: .26 });
+  const steel = new THREE.MeshStandardMaterial({ color: 0x66869f, roughness: .29, metalness: .65 });
+  const graphite = new THREE.MeshStandardMaterial({ color: 0x162335, roughness: .38, metalness: .35 });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x041224, metalness: .48, roughness: .17 });
+  const glow = new THREE.MeshBasicMaterial({ color: 0x42f5ff });
+  const highlight = new THREE.MeshBasicMaterial({ color: 0xe3ffff });
+  const hologram = new THREE.MeshBasicMaterial({ color: 0x50eeff, wireframe: true });
 
-  // References for dynamic animation loop
-  const stateRef = useRef(state);
-  stateRef.current = state;
-  const activeToolRef = useRef(activeTool);
-  activeToolRef.current = activeTool;
-  const targetCoordsRef = useRef(targetCoords);
-  targetCoordsRef.current = targetCoords;
-  const onHandPosRef = useRef(onHandScreenPosition);
-  onHandPosRef.current = onHandScreenPosition;
+  function add<T extends THREE.Object3D>(parent: THREE.Object3D, object: T, x: number, y: number, z: number) {
+    object.position.set(x, y, z);
+    parent.add(object);
+    return object;
+  }
+  function box(parent: THREE.Object3D, material: THREE.Material, x: number, y: number, z: number,
+    w: number, h: number, d: number, radius: number) {
+    return add(parent, new THREE.Mesh(new RoundedBoxGeometry(w, h, d, radius > .12 ? 5 : 2, radius), material), x, y, z);
+  }
+  function cylinder(parent: THREE.Object3D, material: THREE.Material, x: number, y: number, z: number,
+    top: number, bottom: number, height: number) {
+    return add(parent, new THREE.Mesh(new THREE.CylinderGeometry(top, bottom, height, 48), material), x, y, z);
+  }
+  function disc(parent: THREE.Object3D, material: THREE.Material, x: number, y: number, z: number, radius: number, depth: number) {
+    const part = cylinder(parent, material, x, y, z, radius, radius, depth);
+    part.rotation.x = Math.PI / 2;
+    return part;
+  }
+
+  const robot = add(scene, new THREE.Group(), 0, 0, 0);
+  const head = add(robot, new THREE.Group(), 0, .92, 0);
+  // Split ceramic helmet, inset glass face and paired luminous optical sensors.
+  box(head, shell, 0, 0, -.075, 1.53, 1.06, 1.15, .41);
+  box(head, graphite, 0, -.02, .12, 1.56, .88, .94, .36);
+  box(head, glass, 0, -.015, .18, 1.49, .815, .91, .35);
+  box(head, steel, 0, .526, -.07, .38, .016, .35, .008);
+  box(head, graphite, 0, -.465, .17, .49, .09, .34, .04);
+  cylinder(robot, graphite, 0, .38, 0, .235, .21, .33);
+  cylinder(robot, steel, 0, .346, 0, .244, .244, .044);
+
+  // Armor wraps around an exposed alloy frame.
+  box(robot, graphite, 0, -.267, 0, 1.08, 1.05, .81, .32);
+  box(robot, shell, 0, -.14, .02, 1.23, .84, .95, .27);
+  box(robot, steel, 0, -.59, 0, .88, .16, .69, .076);
+  box(robot, graphite, 0, -.7, 0, .78, .2, .67, .095);
+  box(robot, shell, 0, -.89, 0, .94, .39, .74, .18);
+  cylinder(robot, graphite, 0, -1.09, 0, .36, .29, .18);
+  cylinder(robot, steel, 0, -1.17, 0, .304, .315, .065);
+  cylinder(robot, glow, 0, -1.214, 0, .27, .23, .035);
+
+  // Machined concentric reactor housing.
+  disc(robot, steel, 0, -.133, .47, .243, .086);
+  disc(robot, graphite, 0, -.133, .51, .222, .094);
+  disc(robot, glow, 0, -.133, .56, .166, .028);
+  disc(robot, glass, 0, -.133, .577, .14, .015);
+  disc(robot, glow, 0, -.133, .59, .085, .018);
+  disc(robot, highlight, 0, -.133, .604, .057, .012);
+  const eyes = [];
+  const arms = [];
+  for (const sign of [-1, 1]) {
+    const ear = add(head, new THREE.Group(), sign * .75, 0, -.05);
+    ear.rotation.y = sign * Math.PI / 2;
+    disc(ear, graphite, 0, 0, 0, .311, .13);
+    disc(ear, glow, 0, 0, .06, .274, .052);
+    disc(ear, shell, 0, 0, .118, .252, .105);
+    disc(ear, steel, 0, 0, .176, .155, .024);
+    const eye = add(head, new THREE.Group(), sign * .26, -.002, .636);
+    box(eye, glow, 0, 0, 0, .103, .255, .056, .028);
+    box(eye, highlight, 0, 0, .029, .045, .202, .011, .005);
+    eyes.push(eye);
+    for (let i = 0; i < 3; i++) {
+      box(head, steel, sign * (.426 + i * .048), -.18, .611 - i * .013, .023, .055, .02, .008).rotation.z = -.32;
+      box(robot, graphite, sign * (.31 + i * .052), -.29, .494 - i * .006, .023, .106, .024, .01).rotation.z = -.32;
+    }
+    box(robot, graphite, sign * .412, .08, .451, .21, .07, .045, .022).rotation.z = sign * .12;
+    box(robot, glow, sign * .412, .08, .476, .124, .024, .022, .009).rotation.z = sign * .12;
+
+    const arm = add(robot, new THREE.Group(), sign * .727, .016, 0);
+    const elbow = add(arm, new THREE.Group(), 0, -.653, 0);
+    arms.push({ arm, elbow });
+    cylinder(arm, graphite, 0, -.348, 0, .148, .123, .59);
+    cylinder(arm, steel, 0, -.477, 0, .152, .152, .16);
+    box(arm, graphite, 0, 0, 0, .447, .462, .54, .194);
+    box(arm, shell, sign * .03, .06, .006, .491, .439, .613, .185);
+    box(arm, glow, sign * .03, -.121, .12, .32, .028, .22, .013);
+    box(arm, steel, sign * .035, .067, .31, .104, .035, .02, .01);
+    disc(elbow, graphite, 0, 0, 0, .15, .31);
+    disc(elbow, steel, 0, 0, .17, .103, .03);
+    box(elbow, shell, 0, -.315, 0, .378, .507, .417, .142);
+    cylinder(elbow, graphite, 0, -.555, 0, .17, .147, .112);
+    cylinder(elbow, glow, 0, -.567, 0, .164, .164, .025);
+    box(elbow, graphite, 0, -.664, .02, .271, .206, .277, .079);
+    for (let i = -1; i <= 1; i++) box(elbow, steel, i * .082, -.742, .079, .07, .149, .19, .031);
+    box(elbow, graphite, -sign * .139, -.682, .123, .102, .165, .114, .05);
+  }
+  const tool = add(arms[1].elbow, new THREE.Mesh(new THREE.IcosahedronGeometry(.19), hologram), 0, -.95, .1);
+  return { robot, head, arms, eyes, tool, glow, hologram };
+}
+
+export function AgentCanvas(props: AgentCanvasProps) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const [unavailable, setUnavailable] = useState(false);
+  const latest = useRef(props);
+  useEffect(() => { latest.current = props; }, [props]);
+  const { reducedMotion } = props;
 
   useEffect(() => {
-    const canvas = canvasRef.current;
-    const container = containerRef.current;
-    if (!canvas || !container) return;
-
-    let renderer: THREE.WebGLRenderer | null = null;
+    const canvas = ref.current;
+    if (!canvas || unavailable) return;
+    let renderer: THREE.WebGLRenderer;
     try {
-      renderer = new THREE.WebGLRenderer({
-        canvas,
-        alpha: true,
-        antialias: true,
-        powerPreference: "high-performance",
-      });
+      renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
     } catch {
-      setWebGLError(true);
-      return;
+      const fallback = requestAnimationFrame(() => setUnavailable(true));
+      return () => cancelAnimationFrame(fallback);
     }
-
-    if (!renderer) {
-      setWebGLError(true);
-      return;
-    }
-
     const scene = new THREE.Scene();
-
-    const camera = new THREE.PerspectiveCamera(
-      45,
-      container.clientWidth / container.clientHeight,
-      0.1,
-      100
-    );
-    camera.position.set(0, 0.1, 5.0);
-
-    renderer.setSize(container.clientWidth, container.clientHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-    renderer.outputColorSpace = THREE.SRGBColorSpace;
-
-    // --- LIGHTING (High visibility & strong edge definition) ---
-    const ambientLight = new THREE.AmbientLight(0x94a3b8, 2.6);
-    scene.add(ambientLight);
-
-    // Front Key Light (Pure White for true armor color rendition)
-    const frontLight = new THREE.DirectionalLight(0xffffff, 4.0);
-    frontLight.position.set(1.5, 3.5, 4.5);
-    scene.add(frontLight);
-
-    // Cyan Rim Light (Highlights robot silhouette against dark background)
-    const rimLight = new THREE.DirectionalLight(0x00f0ff, 4.5);
-    rimLight.position.set(0, 4, -3.5);
-    scene.add(rimLight);
-
-    // Left Fill Light (Electric Blue)
-    const fillLight = new THREE.DirectionalLight(0x38bdf8, 2.8);
-    fillLight.position.set(-3.5, 1.5, 2.5);
-    scene.add(fillLight);
-
-    // Reactor Core Point Light
-    const coreLight = new THREE.PointLight(0x00f0ff, 5.0, 6);
-    coreLight.position.set(0, 0.4, 0.7);
-    scene.add(coreLight);
-
-    // --- MATERIALS (Sleek Titanium White & High-Contrast Cybernetic Chrome) ---
-    const metalArmor = new THREE.MeshStandardMaterial({
-      color: 0xf8fafc, // Pure Titanium White
-      metalness: 0.45,
-      roughness: 0.18,
-    });
-
-    const metalAccent = new THREE.MeshStandardMaterial({
-      color: 0x38bdf8, // Electric Blue
-      metalness: 0.7,
-      roughness: 0.25,
-    });
-
-    const metalDark = new THREE.MeshStandardMaterial({
-      color: 0x334155, // Polished High-Tech Steel (Slate 700)
-      metalness: 0.8,
-      roughness: 0.25,
-    });
-
-    const jointMaterial = new THREE.MeshStandardMaterial({
-      color: 0x94a3b8, // Brushed Platinum (Slate 400)
-      metalness: 0.85,
-      roughness: 0.2,
-    });
-
-    // Dynamic accent materials (will lerp with target tool color)
-    const currentAccentColor = new THREE.Color(0x00f0ff);
-    const targetAccentColor = new THREE.Color(0x00f0ff);
-
-    const cyanEmissive = new THREE.MeshStandardMaterial({
-      color: 0x00f0ff,
-      emissive: 0x00f0ff,
-      emissiveIntensity: 3.5,
-      roughness: 0.1,
-    });
-
-    const visorMaterial = new THREE.MeshStandardMaterial({
-      color: 0x00f0ff,
-      emissive: 0x00f0ff,
-      emissiveIntensity: 4.5,
-      roughness: 0.05,
-    });
-
-    const toolGlowMaterial = new THREE.MeshStandardMaterial({
-      color: 0x00f0ff,
-      emissive: 0x00f0ff,
-      emissiveIntensity: 3.5,
-      wireframe: true,
-    });
-
-    // --- ROBOT HIERARCHY ---
-    const robotRoot = new THREE.Group();
-    robotRoot.position.set(0, -0.2, 0);
-    scene.add(robotRoot);
-
-    // 1. Pedestal / Holographic rings
-    const ringGroup = new THREE.Group();
-    const ringGeo1 = new THREE.RingGeometry(1.2, 1.25, 64);
-    const ringMat1 = new THREE.MeshBasicMaterial({
-      color: 0x00f0ff,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.35,
-    });
-    const ring1 = new THREE.Mesh(ringGeo1, ringMat1);
-    ring1.rotation.x = Math.PI / 2;
-    ring1.position.y = -1.0;
-    ringGroup.add(ring1);
-
-    const ringGeo2 = new THREE.RingGeometry(0.8, 0.83, 32);
-    const ringMat2 = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.5,
-    });
-    const ring2 = new THREE.Mesh(ringGeo2, ringMat2);
-    ring2.rotation.x = Math.PI / 2;
-    ring2.position.y = -0.98;
-    ringGroup.add(ring2);
-
-    robotRoot.add(ringGroup);
-
-    // 2. Chassis / Pelvis
-    const pelvisGeo = new THREE.CylinderGeometry(0.32, 0.22, 0.35, 8);
-    const pelvis = new THREE.Mesh(pelvisGeo, metalArmor);
-    pelvis.position.y = -0.4;
-    robotRoot.add(pelvis);
-
-    // Pelvis Accent Trim
-    const pelvisTrim = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.33, 0.33, 0.06, 8),
-      metalAccent
-    );
-    pelvisTrim.position.y = -0.32;
-    robotRoot.add(pelvisTrim);
-
-    // 3. Spine / Vertebrae
-    const spineGroup = new THREE.Group();
-    for (let i = 0; i < 3; i++) {
-      const disc = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.18 - i * 0.02, 0.2 - i * 0.02, 0.08, 12),
-        jointMaterial
-      );
-      disc.position.y = -0.2 + i * 0.12;
-      spineGroup.add(disc);
+    const camera = new THREE.PerspectiveCamera(31, 1, .1, 40);
+    camera.position.set(0, .04, 7);
+    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    scene.add(new THREE.HemisphereLight(0xd4eeff, 0x426397, 1.55));
+    function light(color: number, intensity: number, x: number, y: number, z: number) {
+      const source = new THREE.DirectionalLight(color, intensity);
+      source.position.set(x, y, z);
+      scene.add(source);
     }
-    robotRoot.add(spineGroup);
-
-    // 4. Torso
-    const torsoGroup = new THREE.Group();
-    torsoGroup.position.set(0, 0.25, 0);
-    robotRoot.add(torsoGroup);
-
-    // Main Titanium Chest Armor
-    const chestGeo = new THREE.BoxGeometry(0.92, 0.82, 0.52);
-    const chest = new THREE.Mesh(chestGeo, metalArmor);
-    torsoGroup.add(chest);
-
-    // Glowing Cyan Chest Accent Bars (High visibility stripes)
-    const chestStripeL = new THREE.Mesh(
-      new THREE.BoxGeometry(0.06, 0.45, 0.04),
-      cyanEmissive
-    );
-    chestStripeL.position.set(-0.32, 0.12, 0.27);
-    torsoGroup.add(chestStripeL);
-
-    const chestStripeR = new THREE.Mesh(
-      new THREE.BoxGeometry(0.06, 0.45, 0.04),
-      cyanEmissive
-    );
-    chestStripeR.position.set(0.32, 0.12, 0.27);
-    torsoGroup.add(chestStripeR);
-
-    // Chest Reactor Core
-    const coreCylinder = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.2, 0.2, 0.12, 16),
-      metalAccent
-    );
-    coreCylinder.rotation.x = Math.PI / 2;
-    coreCylinder.position.set(0, 0.1, 0.26);
-    torsoGroup.add(coreCylinder);
-
-    const coreCrystal = new THREE.Mesh(
-      new THREE.OctahedronGeometry(0.13, 1),
-      cyanEmissive
-    );
-    coreCrystal.position.set(0, 0.1, 0.32);
-    torsoGroup.add(coreCrystal);
-
-    // 5. Neck & Head
-    const neck = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.13, 0.15, 0.2, 12),
-      jointMaterial
-    );
-    neck.position.set(0, 0.5, 0);
-    torsoGroup.add(neck);
-
-    const headGroup = new THREE.Group();
-    headGroup.position.set(0, 0.74, 0);
-    torsoGroup.add(headGroup);
-
-    // Helmet (Titanium White)
-    const helmetGeo = new THREE.BoxGeometry(0.54, 0.48, 0.54);
-    const helmet = new THREE.Mesh(helmetGeo, metalArmor);
-    headGroup.add(helmet);
-
-    // Helmet Crest (Electric Blue)
-    const crestGeo = new THREE.BoxGeometry(0.12, 0.12, 0.48);
-    const crest = new THREE.Mesh(crestGeo, metalAccent);
-    crest.position.set(0, 0.27, 0);
-    headGroup.add(crest);
-
-    // Visor (Luminous Neon Cyan Visor with Beveled Glow)
-    const visorGeo = new THREE.BoxGeometry(0.46, 0.16, 0.12);
-    const visor = new THREE.Mesh(visorGeo, visorMaterial);
-    visor.position.set(0, 0.03, 0.27);
-    headGroup.add(visor);
-
-    // Antenna
-    const antPole = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.02, 0.02, 0.32, 8),
-      metalAccent
-    );
-    antPole.position.set(0.25, 0.28, -0.1);
-    antPole.rotation.z = -0.2;
-    headGroup.add(antPole);
-
-    const antTip = new THREE.Mesh(
-      new THREE.SphereGeometry(0.04, 8, 8),
-      cyanEmissive
-    );
-    antTip.position.set(0.27, 0.42, -0.1);
-    headGroup.add(antTip);
-
-    // 6. Left Arm (Stabilizing / Rest)
-    const leftArmGroup = new THREE.Group();
-    leftArmGroup.position.set(-0.55, 0.28, 0);
-    torsoGroup.add(leftArmGroup);
-
-    const leftShoulder = new THREE.Mesh(
-      new THREE.SphereGeometry(0.18, 16, 16),
-      metalArmor
-    );
-    leftArmGroup.add(leftShoulder);
-
-    // Left Shoulder Glowing Trim Ring
-    const leftPauldronTrim = new THREE.Mesh(
-      new THREE.TorusGeometry(0.18, 0.02, 8, 24),
-      cyanEmissive
-    );
-    leftPauldronTrim.rotation.x = Math.PI / 2;
-    leftArmGroup.add(leftPauldronTrim);
-
-    const leftUpperArm = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.1, 0.09, 0.5, 8),
-      jointMaterial
-    );
-    leftUpperArm.position.set(-0.08, -0.3, 0);
-    leftUpperArm.rotation.z = -0.1;
-    leftArmGroup.add(leftUpperArm);
-
-    // Left Forearm (Titanium White with Accent)
-    const leftForearm = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.09, 0.08, 0.5, 8),
-      metalArmor
-    );
-    leftForearm.position.set(-0.1, -0.75, 0.1);
-    leftForearm.rotation.x = 0.2;
-    leftArmGroup.add(leftForearm);
-
-    const leftWristBand = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.095, 0.095, 0.08, 8),
-      metalAccent
-    );
-    leftWristBand.position.set(-0.1, -0.92, 0.14);
-    leftWristBand.rotation.x = 0.2;
-    leftArmGroup.add(leftWristBand);
-
-    // 7. Right Arm (Aiming & Throwing Hero Mechanism)
-    const rightShoulderPivot = new THREE.Group();
-    rightShoulderPivot.position.set(0.55, 0.28, 0);
-    torsoGroup.add(rightShoulderPivot);
-
-    const rightShoulder = new THREE.Mesh(
-      new THREE.SphereGeometry(0.18, 16, 16),
-      metalArmor
-    );
-    rightShoulderPivot.add(rightShoulder);
-
-    // Right Shoulder Glowing Trim Ring
-    const rightPauldronTrim = new THREE.Mesh(
-      new THREE.TorusGeometry(0.18, 0.02, 8, 24),
-      cyanEmissive
-    );
-    rightPauldronTrim.rotation.x = Math.PI / 2;
-    rightShoulderPivot.add(rightPauldronTrim);
-
-    const rightUpperArmGroup = new THREE.Group();
-    rightShoulderPivot.add(rightUpperArmGroup);
-
-    const rightUpperArm = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.1, 0.09, 0.5, 8),
-      jointMaterial
-    );
-    rightUpperArm.position.set(0.08, -0.3, 0);
-    rightUpperArmGroup.add(rightUpperArm);
-
-    const rightForearmGroup = new THREE.Group();
-    rightForearmGroup.position.set(0.08, -0.55, 0);
-    rightUpperArmGroup.add(rightForearmGroup);
-
-    // Right Forearm (Titanium White with Accent)
-    const rightForearm = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.09, 0.08, 0.5, 8),
-      metalArmor
-    );
-    rightForearm.position.set(0, -0.22, 0);
-    rightForearmGroup.add(rightForearm);
-
-    const rightWristBand = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.095, 0.095, 0.08, 8),
-      metalAccent
-    );
-    rightWristBand.position.set(0, -0.4, 0);
-    rightForearmGroup.add(rightWristBand);
-
-    // Right Hand & Holographic Tool Socket
-    const rightHand = new THREE.Mesh(
-      new THREE.BoxGeometry(0.15, 0.13, 0.15),
-      metalArmor
-    );
-    rightHand.position.set(0, -0.48, 0);
-    rightForearmGroup.add(rightHand);
-
-    // Tool Emitter Hologram inside Hand
-    const toolHoloMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(0.2, 0.2, 0.2),
-      toolGlowMaterial
-    );
-    toolHoloMesh.position.set(0, -0.55, 0.15);
-    toolHoloMesh.visible = false;
-    rightForearmGroup.add(toolHoloMesh);
-
-    // Cursor tracking vector
-    const mouseVector = new THREE.Vector2(0, 0);
-    const onMouseMove = (e: MouseEvent) => {
-      const rect = container.getBoundingClientRect();
-      mouseVector.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
-      mouseVector.y = -(((e.clientY - rect.top) / rect.height) * 2 - 1);
+    light(0xfffaf6, 2.22, -4, 6, 4);
+    light(0x5aeaff, 3.5, 4, 2, -2);
+    light(0x357eff, 2.9, -4, .2, -3);
+    light(0x1bcfff, 1.1, 0, -3, 1);
+    const { robot, head, arms, eyes, tool, glow, hologram } = createAgent(scene);
+    const eyeLight = new THREE.PointLight(0x00dfff, .038, .63);
+    eyeLight.position.set(0, 0, .87);
+    head.add(eyeLight);
+    const position = new THREE.Vector3();
+    const pointer = new THREE.Vector2();
+    const color = new THREE.Color();
+    let dragging = false;
+    let last = 0;
+    let pressed = 0;
+    let waveUntil = 0;
+    let turn = 0;
+    let frame = 0;
+    const start = performance.now();
+    const track = (e: PointerEvent) => {
+      if (dragging) {
+        turn = THREE.MathUtils.clamp(turn + (e.clientX - last) * .012, -1.45, 1.45);
+        last = e.clientX;
+      }
+      pointer.set(e.clientX / innerWidth * 2 - 1, e.clientY / innerHeight * 2 - 1);
     };
-    window.addEventListener("mousemove", onMouseMove);
-
-    // --- INTERACTIVE 3D DRAG ORBIT ---
-    let isDragging = false;
-    let dragStartX = 0;
-    let dragStartY = 0;
-    let orbitTargetY = 0;
-    let orbitTargetX = 0;
-    let orbitCurrentY = 0;
-    let orbitCurrentX = 0;
-
-    const onPointerDown = (e: PointerEvent) => {
-      isDragging = true;
-      dragStartX = e.clientX;
-      dragStartY = e.clientY;
+    const grab = (e: PointerEvent) => {
+      dragging = true;
+      last = pressed = e.clientX;
       canvas.setPointerCapture(e.pointerId);
     };
-
-    const onPointerMove = (e: PointerEvent) => {
-      if (!isDragging) return;
-      const deltaX = e.clientX - dragStartX;
-      const deltaY = e.clientY - dragStartY;
-      dragStartX = e.clientX;
-      dragStartY = e.clientY;
-
-      orbitTargetY += deltaX * 0.008;
-      orbitTargetX += deltaY * 0.006;
-
-      // Clamp rotation angles so robot stays upright
-      orbitTargetY = THREE.MathUtils.clamp(orbitTargetY, -1.2, 1.2);
-      orbitTargetX = THREE.MathUtils.clamp(orbitTargetX, -0.35, 0.35);
+    const drop = () => {
+      // A tap without a drag makes Aegis wave.
+      if (dragging && Math.abs(last - pressed) < 6) waveUntil = performance.now() + 1800;
+      dragging = false;
     };
 
-    const onPointerUp = (e: PointerEvent) => {
-      isDragging = false;
-      try {
-        canvas.releasePointerCapture(e.pointerId);
-      } catch {}
-    };
-
-    canvas.addEventListener("pointerdown", onPointerDown);
-    window.addEventListener("pointermove", onPointerMove);
-    window.addEventListener("pointerup", onPointerUp);
-    window.addEventListener("pointercancel", onPointerUp);
-
-    // --- ANIMATION LOOP ---
-    let animationFrameId: number;
-    const clock = new THREE.Clock();
-    let throwAnimationProgress = 0;
-    let gestureTimer = 0;
-
-    const handWorldPos = new THREE.Vector3();
-
-    const animate = () => {
-      animationFrameId = requestAnimationFrame(animate);
-      const elapsedTime = clock.getElapsedTime();
-      const currentState = stateRef.current;
-      const curTool = activeToolRef.current;
-
-      // --- DYNAMIC ACCENT COLOR SYNCING ---
-      if (curTool && curTool.color) {
-        targetAccentColor.set(curTool.color);
-      } else {
-        targetAccentColor.set(0x00f0ff);
+    function render() {
+      if (latest.current.paused && !reducedMotion) {
+        frame = requestAnimationFrame(render);
+        return;
       }
-      currentAccentColor.lerp(targetAccentColor, 0.08);
-
-      // Apply synced color across neon emitters
-      cyanEmissive.color.copy(currentAccentColor);
-      cyanEmissive.emissive.copy(currentAccentColor);
-      visorMaterial.color.copy(currentAccentColor);
-      visorMaterial.emissive.copy(currentAccentColor);
-      ringMat1.color.copy(currentAccentColor);
-      coreLight.color.copy(currentAccentColor);
-      rimLight.color.copy(currentAccentColor);
-
-      // Update tool glow material color if active
-      if (curTool) {
-        toolGlowMaterial.color.copy(currentAccentColor);
-        toolGlowMaterial.emissive.copy(currentAccentColor);
-      }
-
-      // --- ORBIT SPRING & DAMPING ---
-      if (!isDragging) {
-        // Smoothly spring return to default center
-        orbitTargetY = THREE.MathUtils.lerp(orbitTargetY, 0, 0.04);
-        orbitTargetX = THREE.MathUtils.lerp(orbitTargetX, 0, 0.04);
-      }
-      orbitCurrentY = THREE.MathUtils.lerp(orbitCurrentY, orbitTargetY, 0.15);
-      orbitCurrentX = THREE.MathUtils.lerp(orbitCurrentX, orbitTargetX, 0.15);
-
-      robotRoot.rotation.y = orbitCurrentY;
-      robotRoot.rotation.x = orbitCurrentX;
-
-      // Rotate pedestal rings
-      ring1.rotation.z = elapsedTime * 0.4;
-      ring2.rotation.z = -elapsedTime * 0.7;
-
-      // Pulse reactor core
-      const corePulse = 2.0 + Math.sin(elapsedTime * 4) * 0.9;
-      cyanEmissive.emissiveIntensity = corePulse;
-      coreCrystal.rotation.y = elapsedTime * 1.5;
-      coreCrystal.rotation.z = elapsedTime * 0.8;
-
-      // Breathing motion
-      const breath = Math.sin(elapsedTime * 1.5) * 0.03;
-      torsoGroup.position.y = 0.25 + breath;
-      headGroup.position.y = 0.72 + breath * 0.5;
-
-      // --- STATE & KINEMATICS MACHINE ---
-      if (currentState === "IDLE" || currentState === "SCANNING") {
-        throwAnimationProgress = 0;
-        gestureTimer = 0;
-        toolHoloMesh.visible = false;
-
-        // Subtle head tracking
-        const targetHeadY = mouseVector.x * 0.35;
-        const targetHeadX = -mouseVector.y * 0.25;
-        headGroup.rotation.y = THREE.MathUtils.lerp(headGroup.rotation.y, targetHeadY, 0.05);
-        headGroup.rotation.x = THREE.MathUtils.lerp(headGroup.rotation.x, targetHeadX, 0.05);
-
-        // Relaxed right arm
-        rightShoulderPivot.rotation.x = THREE.MathUtils.lerp(rightShoulderPivot.rotation.x, 0.1, 0.08);
-        rightShoulderPivot.rotation.y = THREE.MathUtils.lerp(rightShoulderPivot.rotation.y, 0, 0.08);
-        rightShoulderPivot.rotation.z = THREE.MathUtils.lerp(rightShoulderPivot.rotation.z, -0.15, 0.08);
-        rightForearmGroup.rotation.x = THREE.MathUtils.lerp(rightForearmGroup.rotation.x, 0.2, 0.08);
-        rightHand.rotation.x = THREE.MathUtils.lerp(rightHand.rotation.x, 0, 0.1);
-      } else if (
-        currentState === "HOVER_TARGET" ||
-        currentState === "TARGET_LOCK" ||
-        currentState === "TOOL_SELECT" ||
-        currentState === "TOOL_EQUIP"
-      ) {
-        // Prepare to aim / equip tool
-        toolHoloMesh.visible = true;
-        toolHoloMesh.rotation.x += 0.05;
-        toolHoloMesh.rotation.y += 0.08;
-
-        // Turn head toward target
-        const tCoords = targetCoordsRef.current;
-        let aimAngleY = 0.4;
-        let aimAngleX = 0;
-        if (tCoords && container) {
-          const rect = container.getBoundingClientRect();
-          const targetNormX = (tCoords.x - (rect.left + rect.width / 2)) / (window.innerWidth / 2);
-          const targetNormY = -(tCoords.y - (rect.top + rect.height / 2)) / (window.innerHeight / 2);
-          aimAngleY = targetNormX * 0.7;
-          aimAngleX = -targetNormY * 0.4;
-        }
-
-        headGroup.rotation.y = THREE.MathUtils.lerp(headGroup.rotation.y, aimAngleY, 0.12);
-        headGroup.rotation.x = THREE.MathUtils.lerp(headGroup.rotation.x, aimAngleX, 0.12);
-
-        // Raise arm to charge / equip
-        rightShoulderPivot.rotation.x = THREE.MathUtils.lerp(rightShoulderPivot.rotation.x, -0.6, 0.1);
-        rightShoulderPivot.rotation.y = THREE.MathUtils.lerp(rightShoulderPivot.rotation.y, aimAngleY * 0.5, 0.1);
-        rightShoulderPivot.rotation.z = THREE.MathUtils.lerp(rightShoulderPivot.rotation.z, 0.3, 0.1);
-        rightForearmGroup.rotation.x = THREE.MathUtils.lerp(rightForearmGroup.rotation.x, -0.8, 0.1);
-      } else if (currentState === "AIM") {
-        toolHoloMesh.visible = true;
-        toolHoloMesh.rotation.x += 0.1;
-        toolHoloMesh.rotation.y += 0.12;
-
-        const tCoords = targetCoordsRef.current;
-        let aimAngleY = 0.5;
-        let aimAngleX = -0.2;
-        if (tCoords && container) {
-          const rect = container.getBoundingClientRect();
-          const targetNormX = (tCoords.x - (rect.left + rect.width / 2)) / (window.innerWidth / 2);
-          const targetNormY = -(tCoords.y - (rect.top + rect.height / 2)) / (window.innerHeight / 2);
-          aimAngleY = targetNormX * 0.9;
-          aimAngleX = -targetNormY * 0.6;
-        }
-
-        headGroup.rotation.y = THREE.MathUtils.lerp(headGroup.rotation.y, aimAngleY, 0.15);
-        headGroup.rotation.x = THREE.MathUtils.lerp(headGroup.rotation.x, aimAngleX, 0.15);
-
-        // Aim arm forward and angled towards destination
-        rightShoulderPivot.rotation.x = THREE.MathUtils.lerp(rightShoulderPivot.rotation.x, -1.2 + aimAngleX * 0.4, 0.15);
-        rightShoulderPivot.rotation.y = THREE.MathUtils.lerp(rightShoulderPivot.rotation.y, aimAngleY * 0.8, 0.15);
-        rightShoulderPivot.rotation.z = THREE.MathUtils.lerp(rightShoulderPivot.rotation.z, 0.2, 0.15);
-        rightForearmGroup.rotation.x = THREE.MathUtils.lerp(rightForearmGroup.rotation.x, -0.3, 0.15);
-      } else if (currentState === "THROW") {
-        throwAnimationProgress += 0.12;
-        // Powerful whip/throw forward
-        if (throwAnimationProgress < 0.3) {
-          // Cock back
-          rightShoulderPivot.rotation.x = THREE.MathUtils.lerp(rightShoulderPivot.rotation.x, -0.3, 0.3);
-          rightForearmGroup.rotation.x = THREE.MathUtils.lerp(rightForearmGroup.rotation.x, -1.2, 0.3);
-        } else {
-          // Snap forward!
-          rightShoulderPivot.rotation.x = THREE.MathUtils.lerp(rightShoulderPivot.rotation.x, -1.6, 0.4);
-          rightForearmGroup.rotation.x = THREE.MathUtils.lerp(rightForearmGroup.rotation.x, 0.1, 0.4);
-          toolHoloMesh.visible = false; // Tool leaves the hand!
-        }
-      } else if (currentState === "TOOL_TRAVEL" || currentState === "TARGET_RECEIVE" || currentState === "SUCCESS") {
-        toolHoloMesh.visible = false;
-        // Arm follow-through then start returning
-        rightShoulderPivot.rotation.x = THREE.MathUtils.lerp(rightShoulderPivot.rotation.x, -0.2, 0.05);
-        rightShoulderPivot.rotation.y = THREE.MathUtils.lerp(rightShoulderPivot.rotation.y, 0, 0.05);
-        rightShoulderPivot.rotation.z = THREE.MathUtils.lerp(rightShoulderPivot.rotation.z, -0.1, 0.05);
-        rightForearmGroup.rotation.x = THREE.MathUtils.lerp(rightForearmGroup.rotation.x, 0.2, 0.05);
-      } else if (currentState === "RETURN_IDLE") {
-        toolHoloMesh.visible = false;
-        gestureTimer += 0.06;
-
-        // Tactical nod confirmation
-        const nodTarget = gestureTimer < 0.8 ? Math.sin(gestureTimer * Math.PI) * 0.2 : 0;
-        headGroup.rotation.x = THREE.MathUtils.lerp(headGroup.rotation.x, nodTarget, 0.15);
-        headGroup.rotation.y = THREE.MathUtils.lerp(headGroup.rotation.y, 0, 0.08);
-
-        // Tactile wrist flick
-        const flickTarget = gestureTimer < 0.6 ? -Math.sin(gestureTimer * Math.PI * 1.5) * 0.3 : 0;
-        rightHand.rotation.x = THREE.MathUtils.lerp(rightHand.rotation.x, flickTarget, 0.2);
-
-        rightShoulderPivot.rotation.x = THREE.MathUtils.lerp(rightShoulderPivot.rotation.x, 0.1, 0.08);
-        rightShoulderPivot.rotation.y = THREE.MathUtils.lerp(rightShoulderPivot.rotation.y, 0, 0.08);
-        rightShoulderPivot.rotation.z = THREE.MathUtils.lerp(rightShoulderPivot.rotation.z, -0.15, 0.08);
-      }
-
-      // Compute hand position in screen coordinates and notify parent
-      rightHand.getWorldPosition(handWorldPos);
-      handWorldPos.project(camera);
-
-      if (onHandPosRef.current && container) {
-        const rect = container.getBoundingClientRect();
-        const screenX = rect.left + ((handWorldPos.x + 1) * rect.width) / 2;
-        const screenY = rect.top + ((-handWorldPos.y + 1) * rect.height) / 2;
-        onHandPosRef.current({ x: screenX, y: screenY });
-      }
-
+      const t = reducedMotion ? 0 : (performance.now() - start) / 1000;
+      const { targetCoords, state, activeTool, onHandScreenPosition } = latest.current;
+      const rect = canvas!.getBoundingClientRect();
+      const dx = targetCoords ? (targetCoords.x - rect.left - rect.width / 2) / (innerWidth / 2) : pointer.x;
+      const dy = targetCoords ? (targetCoords.y - rect.top - rect.height / 2) / (innerHeight / 2) : pointer.y;
+      const aiming = state === "AIM" || state === "TARGET_LOCK";
+      const travel = state === "TOOL_TRAVEL";
+      if (!dragging) turn *= .94;
+      robot.position.y = .045 * Math.sin(2 * t);
+      robot.rotation.y += (turn - .12 - robot.rotation.y) * .15;
+      head.rotation.y += (.15 + dx * (aiming ? .57 : .29) - head.rotation.y) * .16;
+      head.rotation.x += (dy * .21 - .06 - head.rotation.x) * .13;
+      const blink = Math.abs(t % 5 - 4.8);
+      for (const eye of eyes) eye.scale.y = Math.min(1, .08 + blink * 12);
+      glow.color.lerp(color.set(activeTool?.color ?? "#42f5ff"), .15);
+      hologram.color.copy(glow.color);
+      tool.visible = aiming;
+      tool.rotation.set(2 * t, 3 * t, 0);
+      arms.forEach(({ arm, elbow }, index) => {
+        const active = index === 1 && aiming;
+        const sign = index === 1 ? 1 : -1;
+        const waving = index === 0 && performance.now() < waveUntil;
+        const angle = active ? (state === "AIM" ? -1.45 : -.89) : -.05;
+        arm.rotation.x += (angle - arm.rotation.x) * .22;
+        arm.rotation.y += ((active ? dx : 0) - arm.rotation.y) * .23;
+        arm.rotation.z += ((active ? .26 : waving ? -2.5 + .28 * Math.sin(t * 13) : sign * (.264 + .04 * Math.sin(t * 2))) - arm.rotation.z) * .15;
+        elbow.rotation.x += ((active ? -.68 : -.23) - elbow.rotation.x) * .2;
+      });
       renderer.render(scene, camera);
-    };
+      if (!reducedMotion && !travel) {
+        tool.getWorldPosition(position).project(camera);
+        onHandScreenPosition({ x: rect.left + (position.x + 1) * rect.width / 2, y: rect.top + (1 - position.y) * rect.height / 2 });
+      }
+      if (!reducedMotion) frame = requestAnimationFrame(render);
+    }
 
-    animate();
-
-    const handleResize = () => {
-      if (!container || !renderer) return;
-      const width = container.clientWidth;
-      const height = container.clientHeight;
+    const resize = () => {
+      const { clientWidth: width, clientHeight: height } = canvas;
+      if (!width || !height) return;
       camera.aspect = width / height;
+      camera.position.z = Math.max(7, 5.4 / camera.aspect);
       camera.updateProjectionMatrix();
-      renderer.setSize(width, height);
+      renderer.setSize(width, height, false);
+      cancelAnimationFrame(frame);
+      render();
     };
-
-    window.addEventListener("resize", handleResize);
+    const observer = new ResizeObserver(resize);
+    observer.observe(canvas);
+    resize();
+    const lost = () => setUnavailable(true);
+    canvas.addEventListener("webglcontextlost", lost);
+    if (!reducedMotion) {
+      canvas.addEventListener("pointerdown", grab);
+      canvas.addEventListener("lostpointercapture", drop);
+      window.addEventListener("pointermove", track);
+    }
 
     return () => {
-      cancelAnimationFrame(animationFrameId);
-      window.removeEventListener("mousemove", onMouseMove);
-      window.removeEventListener("resize", handleResize);
-      canvas.removeEventListener("pointerdown", onPointerDown);
-      window.removeEventListener("pointermove", onPointerMove);
-      window.removeEventListener("pointerup", onPointerUp);
-      window.removeEventListener("pointercancel", onPointerUp);
-
-      // Dispose Three.js objects cleanly
-      scene.traverse((obj) => {
-        if (obj instanceof THREE.Mesh) {
-          obj.geometry.dispose();
-          if (Array.isArray(obj.material)) {
-            obj.material.forEach((m) => m.dispose());
-          } else {
-            obj.material.dispose();
-          }
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      canvas.removeEventListener("webglcontextlost", lost);
+      canvas.removeEventListener("pointerdown", grab);
+      canvas.removeEventListener("lostpointercapture", drop);
+      window.removeEventListener("pointermove", track);
+      scene.traverse(part => {
+        if (part instanceof THREE.Mesh) {
+          part.geometry.dispose();
+          part.material.dispose();
         }
       });
       renderer.dispose();
     };
-  }, [reducedMotion]);
+  }, [reducedMotion, unavailable]);
 
-  if (webGLError || reducedMotion) {
-    return (
-      <AgentFallback
-        state={state}
-        activeTool={activeTool}
-        targetLabel={activeTool ? activeTool.name : null}
-        reducedMotion={reducedMotion}
-      />
-    );
-  }
-
-  return (
-    <div
-      ref={containerRef}
-      className="relative w-full h-full min-h-[380px] md:min-h-[480px] flex items-center justify-center select-none pointer-events-auto cursor-grab active:cursor-grabbing group"
-      title="Click and drag to rotate robot in 3D space"
-    >
-      <canvas ref={canvasRef} className="w-full h-full block touch-none" />
-      {/* Subtle interaction cue on hover */}
-      <div className="absolute bottom-2 left-1/2 -translate-x-1/2 font-mono text-[9px] text-cyan-400/50 group-hover:text-cyan-400 bg-slate-950/80 px-2.5 py-0.5 rounded-full border border-cyan-500/20 backdrop-blur-sm pointer-events-none transition-all opacity-0 group-hover:opacity-100 flex items-center gap-1.5 shadow-[0_0_10px_rgba(0,240,255,0.2)]">
-        <span className="w-1.5 h-1.5 rounded-full bg-cyan-400 animate-pulse" />
-        <span>3D ORBIT ACTIVE • DRAG TO ROTATE</span>
-      </div>
-    </div>
-  );
-};
+  if (unavailable) return <AgentFallback />;
+  return <canvas ref={ref} className="agent-canvas" aria-label="Aegis, an interactive 3D robot" />;
+}

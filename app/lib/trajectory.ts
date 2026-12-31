@@ -26,10 +26,8 @@ export function computeTrajectoryVector(
 
   // Upward perpendicular vector
   const normalX = -dy / (distance || 1);
-  const normalY = dx / (distance || 1);
 
-  // Bias arc upward towards the top of the screen (negative Y)
-  const sign = normalY > 0 ? -1 : 1;
+  // Always lift the arc towards the top of the screen (negative Y).
   const controlX = midX + normalX * arcPeak * 0.4;
   const controlY = midY - Math.abs(arcPeak);
 
