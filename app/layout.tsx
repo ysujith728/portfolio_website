@@ -1,43 +1,16 @@
 import type { Metadata, Viewport } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Archivo } from "next/font/google";
 import "./globals.css";
-import "./console.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
+const archivo = Archivo({ subsets: ["latin"], axes: ["wdth"], variable: "--font-archivo" });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
-
-export const viewport: Viewport = {
-  width: "device-width",
-  initialScale: 1,
-  themeColor: "#020617",
-};
-
+export const viewport: Viewport = { width: "device-width", initialScale: 1, themeColor: "#ffc629" };
 export const metadata: Metadata = {
-  title: "Y Sujith, backend and AI developer",
-  description:
-    "Portfolio of Y Sri Sai Sujith, a computer science student at Amrita Vishwa Vidyapeetham building backend, full-stack and AI software.",
-  authors: [{ name: "Y Sujith", url: "https://github.com/ysujith728" }],
+  title: "Y Sri Sai Sujith, backend and AI developer",
+  description: "Follow a line-following robot through the work of Y Sri Sai Sujith, a computer science student building backends and AI software.",
+  authors: [{ name: "Y Sri Sai Sujith", url: "https://github.com/ysujith728" }],
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
-  return (
-    <html lang="en" className="dark scroll-smooth">
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased bg-slate-950 text-slate-100 min-h-screen selection:bg-cyan-500 selection:text-black`}
-      >
-        {children}
-      </body>
-    </html>
-  );
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  return <html lang="en" className={archivo.variable}><body>{children}</body></html>;
 }

@@ -1,168 +1,171 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
-import dynamic from "next/dynamic";
-import { ArrowUpRight, MoveHorizontal } from "lucide-react";
-import { NAVIGATION_DESTINATIONS, destination } from "./data/navigation";
-import { PROFILE } from "./data/profile";
-import type { NavDestination, AgentState, DestinationId } from "./types/agent";
-import { soundEngine } from "./lib/sound";
-import { AgentFallback } from "./components/Agent/AgentFallback";
-import { ToolProjectile } from "./components/ToolTrajectory/ToolProjectile";
-import { CommandNavRing } from "./components/Navigation/CommandNavRing";
-import { HeaderHUD } from "./components/HUD/HeaderHUD";
-import { SectionModal } from "./components/Sections/SectionModal";
-import { Orbit } from "./components/Agent/Orbit";
-import { GithubIcon } from "./components/Icons/GithubIcon";
-// Individual Section Components
-import { AboutSection } from "./components/Sections/AboutSection";
-import { ProjectsSection } from "./components/Sections/ProjectsSection";
-import { SkillsSection } from "./components/Sections/SkillsSection";
-import { ExperienceSection } from "./components/Sections/ExperienceSection";
-import { CertificatesSection } from "./components/Sections/CertificatesSection";
-import { GitHubSection } from "./components/Sections/GitHubSection";
-import { ResumeSection } from "./components/Sections/ResumeSection";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { ArrowUpRight, Pause, Play } from "lucide-react";
 import { ContactSection, useContactDraft } from "./components/Sections/ContactSection";
-import { AIAssistantSection } from "./components/Sections/AIAssistantSection";
-import { CommandPalette } from "./components/HUD/CommandPalette";
+import { ArrivalControls, BalanceControls, GateControls, RadioControls } from "./components/Track/controls";
+import { Driver } from "./components/Track/Driver";
+import { Stage } from "./components/Track/Stage";
+import { AWARDS, CERTIFICATIONS, COURSES, EDUCATION, EXPERIENCE, PROFILE, SKILLS } from "./data/profile";
+import { PROJECTS, findProject } from "./data/projects";
+import type { Project } from "./types/portfolio";
+import { signals } from "./world/signals";
+import type { Report, World } from "./world/world";
 
-const Robot = dynamic(() => import("./components/Agent/AgentCanvas").then(module => module.AgentCanvas), {
-  ssr: false,
-  loading: () => <AgentFallback />,
-});
+const STOPS = ["orbit-edge-x", "nyc-taxi-insight-agent", "sciverify", "globeradio"];
+const TITLES: Record<string, string> = { ...Object.fromEntries(STOPS.map(id => [id, findProject(id)!.title])), more: "more projects", about: "about me", contact: "contact" };
 
-const motionQuery = "(prefers-reduced-motion: reduce)";
-function subscribeMotion(update: () => void) {
-  const media = matchMedia(motionQuery);
-  media.addEventListener("change", update);
-  return () => media.removeEventListener("change", update);
+const query = "(prefers-reduced-motion: reduce)";
+const subscribe = (update: () => void) => { const media = matchMedia(query); media.addEventListener("change", update); return () => media.removeEventListener("change", update); };
+
+function External({ href, children, className = "link" }: { href: string; children: ReactNode; className?: string }) {
+  return <a className={className} href={href} target="_blank" rel="noopener noreferrer">{children} <ArrowUpRight size={17} aria-hidden="true" /></a>;
 }
 
-type Point = { x: number; y: number };
-type Target = { dest: NavDestination; point: Point };
-const targetAt = (dest: NavDestination, rect: DOMRect): Target => ({
-  dest, point: { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 },
-});
+function Details({ project, skipMine = false }: { project: Project; skipMine?: boolean }) {
+  return (
+    <>
+      {!skipMine && <><h3>What I did</h3>
+        <ul>{project.mine.map(item => <li key={item}>{item}</li>)}</ul></>}
+      {project.how && <><h3>How it works</h3>
+        <ul>{project.how.map(({ text, file }) => <li key={text}>{text} {file && <a href={`${project.repo}/blob/main/${file}`} target="_blank" rel="noopener noreferrer">See {file.split("/").at(-1)}</a>}</li>)}</ul></>}
+      {project.results && <><h3>Measured</h3>
+        <ul>{project.results.map(item => <li key={item.label}><strong>{item.value}</strong> {item.label}. {item.note}.</li>)}</ul></>}
+      <h3>Limits</h3><p>{project.limits}</p>
+      <h3>Built with</h3><p>{project.stack.join(", ")}</p>
+    </>
+  );
+}
+
+function ProjectSheet({ id, children }: { id: string; children: ReactNode }) {
+  const project = findProject(id)!;
+  return (
+    <section className="sheet-card" id={id} data-stop={id} aria-labelledby={id + "-title"}>
+      <h2 id={id + "-title"} tabIndex={-1}>{project.title}</h2>
+      <p className="lead">{project.summary}</p>
+      <p className="meta">{project.team}, {project.when}. {project.status}.</p>
+      {children}
+      <h3>My part</h3>
+      <ul>{project.mine.map(item => <li key={item}>{item}</li>)}</ul>
+      <div className="row">
+        {project.repo && <External className="button" href={project.repo}>View code</External>}
+        {project.live && <External href={project.live.url}>{project.live.label}</External>}
+      </div>
+      <details><summary>Read the case study</summary>
+        {project.image && <Image {...project.image} alt={project.image.alt} sizes="(max-width: 860px) 92vw, 540px" />}
+        <Details project={project} skipMine />
+      </details>
+    </section>
+  );
+}
 
 export default function Home() {
-  const systemReduced = useSyncExternalStore(subscribeMotion, () => matchMedia(motionQuery).matches, () => false);
-  const [motionOverride, setMotionOverride] = useState<boolean>();
-  const reduced = motionOverride ?? systemReduced;
-  const [muted, setMuted] = useState(false);
-  const [menu, setMenu] = useState(false);
-  const [section, setSection] = useState<NavDestination>();
-  const [projectId, setProjectId] = useState<string>();
+  const systemReduced = useSyncExternalStore(subscribe, () => matchMedia(query).matches, () => false);
+  const [override, setOverride] = useState<boolean>();
+  const reduced = override ?? systemReduced;
+  const [driving, setDriving] = useState(false);
+  const [near, setNear] = useState<string>();
+  const [onLine, setOnLine] = useState(true);
+  const world = useRef<World | null>(null);
   const contact = useContactDraft();
-  const [hover, setHover] = useState<Target>();
-  const [launch, setLaunch] = useState<Target>();
-  const [origin, setOrigin] = useState<Point>();
-  const hand = useRef<Point | null>(null);
-  const reportHand = useCallback((point: Point) => { hand.current = point; }, []);
-  const target = launch ?? hover;
-  const state: AgentState = launch ? (origin ? "TOOL_TRAVEL" : "AIM") : hover ? "TARGET_LOCK" : "IDLE";
+  const wrote = Boolean(contact.draft.message.trim());
 
-  const open = useCallback((dest: NavDestination, id?: string) => {
-    setLaunch(undefined);
-    setOrigin(undefined);
-    setHover(undefined);
-    setMenu(false);
-    setProjectId(id);
-    setSection(dest);
+  useEffect(() => { signals.mail = wrote; }, [wrote]);
+  useEffect(() => { world.current?.reduce(reduced); }, [reduced]);
+  useEffect(() => {
+    world.current?.drive(driving);
+    document.documentElement.toggleAttribute("data-driving", driving);
+    // Lets the stage uncover itself on phones.
+    dispatchEvent(new Event("scroll"));
+  }, [driving]);
+  // With motion off nothing is redrawn on its own, so redraw after a control changes.
+  useEffect(() => {
+    if (!reduced) return;
+    const redraw = () => { setTimeout(() => world.current?.refresh(), 60); };
+    addEventListener("click", redraw);
+    addEventListener("input", redraw);
+    return () => { removeEventListener("click", redraw); removeEventListener("input", redraw); };
+  }, [reduced]);
+
+  const report = useCallback((info: Report) => { setNear(info.near); setOnLine(info.move === "forward"); }, []);
+  const open = useCallback((id: string) => {
+    setDriving(false);
+    requestAnimationFrame(() => {
+      document.getElementById(id)?.scrollIntoView({ behavior: "instant", block: "start" });
+      document.getElementById(id + "-title")?.focus({ preventScroll: true });
+    });
   }, []);
 
-  const openId = useCallback((id: DestinationId, project?: string) => open(destination(id), project), [open]);
-
-  function openMenu() {
-    setHover(undefined);
-    setLaunch(undefined);
-    setOrigin(undefined);
-    setMenu(true);
-  }
-
-  useEffect(() => {
-    function shortcut(event: KeyboardEvent) {
-      if (section || menu || event.defaultPrevented) return;
-      if ((event.key === "/" && !event.ctrlKey && !event.metaKey) ||
-          ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "k")) {
-        event.preventDefault();
-        openMenu();
-      }
-    }
-    window.addEventListener("keydown", shortcut);
-    return () => window.removeEventListener("keydown", shortcut);
-  }, [section, menu]);
-
-  // React only needs a hand coordinate at launch, never on every animation frame.
-  useEffect(() => {
-    if (!launch) return;
-    const aim = window.setTimeout(() => {
-      setOrigin(hand.current ?? { x: window.innerWidth / 2, y: window.innerHeight / 2 });
-    }, 155);
-    // A suspended or failed canvas must never block navigation.
-    const timeout = window.setTimeout(() => open(launch.dest), 850);
-    return () => { clearTimeout(aim); clearTimeout(timeout); };
-  }, [launch, open]);
-
-  const impact = useCallback(() => {
-    if (launch) open(launch.dest);
-  }, [launch, open]);
-
+  const rest = PROJECTS.filter(project => !STOPS.includes(project.id));
   return (
-    <main className="console" data-reduced={reduced}>
-      <HeaderHUD reducedMotion={reduced} soundMuted={muted}
-        onToggleSound={() => setMuted(soundEngine.toggleMute())}
-        onToggleReducedMotion={() => setMotionOverride(!reduced)}
-        onOpenCommandPalette={openMenu} />
-      <div className="console-title">
-        <h1>Y Sujith<span>.</span></h1>
-        <p>{PROFILE.headline}</p>
-      </div>
-      <CommandNavRing locked={launch?.dest.id}
-        onHover={(dest, rect) => {
-          if (launch) return;
-          setHover(targetAt(dest, rect));
-          soundEngine.playHover();
-        }}
-        onLeave={() => setHover(undefined)}
-        onSelect={(dest, rect) => {
-          if (launch) return;
-          if (reduced || !hand.current) return open(dest);
-          soundEngine.playLock();
-          setLaunch(targetAt(dest, rect));
-        }}>
-        <div className="robot-stage">
-          <Orbit />
-          <div className="agent-model">
-            <Robot state={state} activeTool={target?.dest.tool ?? null} targetCoords={target?.point ?? null}
-              onHandScreenPosition={reportHand} reducedMotion={reduced} paused={menu || Boolean(section)} />
+    <>
+      <a className="skip" href="#orbit-edge-x">Skip to projects</a>
+      <Stage reduced={reduced} driving={driving} world={world} onReport={report} />
+      <header className="bar">
+        <a href="#top" className="who" aria-label={PROFILE.name}><span>Y Sri Sai </span>Sujith</a>
+        <nav aria-label="Main"><a href="#orbit-edge-x">Projects</a><a href="#about">About</a><Link href="/resume">Résumé</Link><a href="#contact">Contact</a></nav>
+        <button onClick={() => setOverride(!reduced)} aria-label={reduced ? "Turn motion on" : "Turn motion off"} title={reduced ? "Turn motion on" : "Turn motion off"}>{reduced ? <Play size={18} /> : <Pause size={18} />}</button>
+      </header>
+
+      <main id="top" inert={driving}>
+        <section className="hero">
+          <div className="hero-copy">
+            <h1>I’m Sujith. I build backends and AI software.</h1>
+            <div>
+              <p>Computer science student at Amrita Vishwa Vidyapeetham. My team once built a robot that follows a line. Follow it to see my work.</p>
+              <div className="row">
+                <a className="button" href="#orbit-edge-x">See my projects</a>
+                <button className="button plain" onClick={() => setDriving(true)}>Drive the robot</button>
+              </div>
+            </div>
           </div>
-        </div>
-      </CommandNavRing>
-      <footer className="console-foot">
-        <button onClick={() => openId("projects", "orbit-edge-x")}>Start with Orbit-Edge X</button>
-        <span className="drag-hint">{target ? "Aegis is aiming at " + target.dest.label : reduced ? "Motion is reduced" : <><MoveHorizontal size={18} /> Drag Aegis to turn, tap to wave</>}</span>
-        <a href="https://github.com/ysujith728" target="_blank" rel="noopener noreferrer">
-          <GithubIcon /> GitHub <ArrowUpRight size={15} />
-        </a>
-      </footer>
-      {origin && launch && <ToolProjectile startPos={origin} targetPos={launch.point}
-        tool={launch.dest.tool} reducedMotion={reduced} onImpact={impact} />}
-      {menu && <SectionModal compact title="All modules" onClose={() => setMenu(false)}>
-        <CommandPalette onSelect={open} onQuickDispatch={() => open(NAVIGATION_DESTINATIONS[Math.floor(Math.random() * NAVIGATION_DESTINATIONS.length)])} />
-      </SectionModal>}
-      {section && (
-        <SectionModal key={section.id} wide={section.id === "projects"} title={section.label} onClose={() => setSection(undefined)}>
-          {section.id === "about" && <AboutSection onOpen={openId} />}
-          {section.id === "projects" && <ProjectsSection key={projectId} projectId={projectId} reducedMotion={reduced} />}
-          {section.id === "skills" && <SkillsSection onProject={id => openId("projects", id)} />}
-          {section.id === "experience" && <ExperienceSection />}
-          {section.id === "certifications" && <CertificatesSection />}
-          {section.id === "github" && <GitHubSection />}
-          {section.id === "resume" && <ResumeSection />}
-          {section.id === "contact" && <ContactSection {...contact} />}
-          {section.id === "assistant" && <AIAssistantSection onOpen={openId} />}
-        </SectionModal>
-      )}
-    </main>
+        </section>
+
+        <ProjectSheet id="orbit-edge-x"><ArrivalControls reduced={reduced} /></ProjectSheet>
+        <ProjectSheet id="nyc-taxi-insight-agent"><GateControls /></ProjectSheet>
+        <ProjectSheet id="sciverify"><BalanceControls /></ProjectSheet>
+        <ProjectSheet id="globeradio"><RadioControls /></ProjectSheet>
+
+        <section className="sheet-card" id="more" data-stop="more" aria-labelledby="more-title">
+          <h2 id="more-title" tabIndex={-1}>More projects</h2>
+          <p className="lead">Course work, experiments and team builds. Open one to see what it does and where it stops.</p>
+          <div className="stack">
+            {rest.map(project => (
+              <details key={project.id} name="more">
+                <summary><strong>{project.title}</strong><span>{project.summary}</span></summary>
+                {project.image && <Image {...project.image} alt={project.image.alt} sizes="(max-width: 860px) 92vw, 540px" />}
+                <p className="meta">{project.team}, {project.when}. {project.status}.</p>
+                <Details project={project} />
+                {project.repo && <External href={project.repo}>View code</External>}
+              </details>
+            ))}
+          </div>
+        </section>
+
+        <section className="sheet-card" id="about" data-stop="about" aria-labelledby="about-title">
+          <h2 id="about-title" tabIndex={-1}>About me</h2>
+          <p className="lead">I like software that is honest about what it doesn’t know: a camera that was offline, a source that never answered, a result nobody has tested yet.</p>
+          <h3>Education</h3>
+          <dl className="ledger">{EDUCATION.map(item => <div key={item.place}><dt>{item.place}<small>{item.course}</small></dt><dd>{item.score}<small>{item.when}</small></dd></div>)}</dl>
+          {EXPERIENCE.map(item => <div key={item.role}><h3>{item.role}</h3><p className="meta">{item.when}</p><ul>{item.points.map(point => <li key={point}>{point}</li>)}</ul></div>)}
+          <h3>Awards and certificates</h3>
+          <dl className="ledger">
+            {AWARDS.map(item => <div key={item.name}><dt>{item.name}</dt><dd><small>{item.when}</small></dd></div>)}
+            {[...CERTIFICATIONS, ...COURSES].map(item => <div key={item.name}><dt>{item.name}<small>{item.issuer}</small></dt><dd><small>{item.when}</small></dd></div>)}
+          </dl>
+          <h3>Skills</h3>
+          <dl className="skills">{SKILLS.map(group => <div key={group.title}><dt>{group.title}</dt><dd>{group.skills.join(", ")}</dd></div>)}</dl>
+          <div className="row"><Link className="button" href="/resume">Open my résumé</Link><External href={PROFILE.linkedin}>LinkedIn</External></div>
+        </section>
+
+        <section className="sheet-card" id="contact" data-stop="contact" aria-label="Contact" tabIndex={-1}>
+          <ContactSection {...contact} />
+        </section>
+      </main>
+
+      {driving && <Driver world={world} near={near ? { id: near, title: TITLES[near] } : undefined} onLine={onLine} onOpen={open} onExit={() => setDriving(false)} />}
+    </>
   );
 }

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { startWatch, stepWatch } from "../app/lib/arrival";
 import { checkSql } from "../app/lib/sqlGate";
 import { decide, startRobot, stepRobot } from "../app/lib/lineFollower";
-import { answer } from "../app/lib/answers";
+import { LENGTH, LINE, NAME_END, STATIONS, headingAt, nearest, pointAt } from "../app/world/path";
 import { PROJECTS } from "../app/data/projects";
 import { RESUME_PROJECTS, SKILLS } from "../app/data/profile";
 
@@ -50,16 +50,17 @@ test("line follower uses the sketch's table and its controls matter", () => {
   assert.ok(drive(130, .1, 20).turning > 1.5, "overshoots instead of advancing");
 });
 
-test("answers stay within published facts", () => {
-  assert.equal(answer("Tell me about SciVerify").projectId, "sciverify");
-  assert.equal(answer("what is orbit edge x?").projectId, "orbit-edge-x");
-  assert.equal(answer("What is Sujith’s CGPA?").section, "experience");
-  assert.equal(answer("how do I contact sujith").section, "contact");
-  assert.equal(answer("What are Sujith’s best projects?").projectId, "orbit-edge-x");
-  assert.equal(answer("What programming languages does Sujith know?").section, "skills");
-  assert.match(answer("Does Sujith use React?").text, /^React/);
-  assert.match(answer("Does Sujith know Figma").text, /none of the projects/);
-  assert.equal(answer("what is the weather in Paris").section, undefined);
+test("the line reaches every station in order", () => {
+  const stops = STATIONS.map(s => s.along);
+  assert.deepEqual(stops, [...stops].sort((x, y) => x - y));
+  assert.ok(stops[0] > NAME_END && stops[stops.length - 1] <= LENGTH);
+  for (const s of STATIONS) {
+    const p = pointAt(s.along);
+    assert.ok(nearest(s.prop.x, s.prop.z).distance > 4, s.id + " model sits clear of the line");
+    assert.ok(Math.hypot(p.x - s.prop.x, p.z - s.prop.z) < 12, s.id + " stop is beside its model");
+  }
+  assert.ok(LINE.every(p => Number.isFinite(p.x) && Number.isFinite(p.z)));
+  assert.ok(Number.isFinite(headingAt(0)) && Number.isFinite(headingAt(LENGTH)));
 });
 
 test("project references resolve", () => {

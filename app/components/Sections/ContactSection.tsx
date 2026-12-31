@@ -3,7 +3,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ArrowUpRight, Check, Copy, Mail, Send } from "lucide-react";
 import { CONTACT_EMAIL } from "../../data/contact";
-import { GithubIcon } from "../Icons/GithubIcon";
 
 const emptyDraft = { name: "", email: "", message: "" };
 type Draft = typeof emptyDraft;
@@ -74,23 +73,23 @@ export function ContactSection({ draft, onChange, status, setStatus }: ReturnTyp
   return (
     <div className="contact-panel">
       <div>
-        <h3>Get in touch</h3>
+        <h2>Say hello</h2>
         <p>Have a project, a research question or an opportunity in mind? Email me directly.</p>
         <div className="direct-mail">
           <a href={"mailto:" + CONTACT_EMAIL}>{CONTACT_EMAIL}</a>
           <button type="button" aria-label="Copy email address" onClick={() => copyText(CONTACT_EMAIL, "Address")}><Copy size={17} /></button>
         </div>
-        <a className="contact-github" href="https://github.com/ysujith728" target="_blank" rel="noopener noreferrer">
-          <GithubIcon /> GitHub <ArrowUpRight size={16} />
+        <a className="link" href="https://github.com/ysujith728" target="_blank" rel="noopener noreferrer">
+          GitHub <ArrowUpRight size={16} />
         </a>
         <p role="status">{copy}</p>
       </div>
       {status === "accepted" ? (
         <div role="status">
-          <Check className="text-cyan-300" />
+          <Check />
           <h3>Message accepted</h3>
           <p>The email service accepted your message for delivery.</p>
-          <button className="send-button" onClick={() => setStatus("idle")}>Write another message</button>
+          <button className="button" onClick={() => setStatus("idle")}>Write another message</button>
         </div>
       ) : (
         <form onSubmit={submit}>
@@ -108,7 +107,7 @@ export function ContactSection({ draft, onChange, status, setStatus }: ReturnTyp
           {status === "failed" && <p role="alert">We couldn’t confirm delivery. Your draft is still here. Retry or <a href={mailto}>open your email app</a>.</p>}
           {status === "opened" && <p role="status">If your email app didn’t open, copy your message and use the address above.</p>}
           <div className="send-actions">
-            <button className="send-button" disabled={busy || !draft.message.trim()} type="submit">
+            <button className="button" disabled={busy || !draft.message.trim()} type="submit">
               {enabled ? <Send size={17} /> : <Mail size={17} />}
               {busy ? "Sending…" : !enabled ? "Open email app" : status === "failed" ? "Retry" : "Send message"}
             </button>

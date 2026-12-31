@@ -1,8 +1,10 @@
-# Sujith’s portfolio
+# Follow the line
 
-An interactive portfolio for Y Sri Sai Sujith. Aegis, a 3D robot, throws an object at the section you choose and opens it.
+A portfolio for Y Sri Sai Sujith. A line-following robot writes “sujith” in black tape, then follows the line past a 3D model of each project as you scroll. Visitors can also drive it themselves.
 
-Built with Next.js 16, React 19, TypeScript, Three.js and Tailwind CSS.
+The robot is modelled on AutoStrider, the Arduino line follower Sujith’s team built.
+
+Built with Next.js 16, React 19, TypeScript, Three.js and Tailwind CSS. Every model is made in code, so there are no 3D files to download.
 
 ## Run it
 
@@ -10,8 +12,6 @@ Built with Next.js 16, React 19, TypeScript, Three.js and Tailwind CSS.
 npm install
 npm run dev
 ```
-
-Open http://localhost:3000. For a production build, use `npm run build` and `npm run start`.
 
 ## Checks
 
@@ -22,40 +22,25 @@ npm run test:site
 npm run test:contact
 ```
 
-`test:site` covers the demo logic, the answers Aegis gives and links between projects. `test:contact` covers the contact API and never sends email.
+## Where things are
 
-## Content
-
-| File | Contents |
+| Path | Contents |
 |---|---|
-| `app/data/projects.ts` | Case studies |
-| `app/data/profile.ts` | Résumé, education, skills and certificates |
-| `app/data/activity.ts` | Monthly commit counts and the date they were counted |
-| `app/data/contact.ts` | Public email address |
+| `app/data/projects.ts`, `app/data/profile.ts` | All project and résumé content |
+| `app/world/path.ts` | The name, the route and where each project sits |
+| `app/world/robot.ts`, `app/world/props.ts` | The robot and the project models |
+| `app/world/world.ts` | Camera, movement, driving and collisions |
+| `app/components/Track/controls.tsx` | Controls that act on the models |
+| `app/resume/page.tsx` | Printable résumé |
 
-Project claims were checked against repository source and git history on 31 December 2026. When adding one, link the file that supports it, say who did the work and leave out any number without a committed source.
+Project claims were checked against repository source and git history on 31 December 2026. Leave out any number without a committed source.
 
-The résumé view leaves out the phone number. The original PDF stays outside the repository.
+The arrival check and SQL guard use the rules from their projects. The balance and the radio cities are illustrations, and the page says so.
 
-## Demos
+## Accessibility
 
-| Demo | Based on |
-|---|---|
-| Arrival check | `ArrivalMonitor` in orbit-edge-x |
-| SQL guard | The query pattern in nyc-taxi-insight-agent |
-| Line follower | The decision table in the AutoStrider sketch, with simulated movement |
-
-Ask Aegis matches questions to facts in the data files. It does not use a language model.
-
-## Navigation
-
-Projects, Resume, About Me and Contact open from the main screen. Use All modules, Ctrl+K, Cmd+K or / to search every section and project. Escape closes the current dialog. The pause button, or the system’s reduced-motion setting, stops the animation.
+The pause button, or the system’s reduced-motion setting, stops all animation. Without 3D support, the page shows a flat drawing of the name and all the text. Drive mode works with a keyboard or touch, and Escape leaves it.
 
 ## Contact delivery
 
-Without credentials, the form opens a prefilled draft in the visitor’s email app. To send from the site, set these server-only variables in `.env.local` or your hosting settings:
-
-- `RESEND_API_KEY`: your Resend API key
-- `CONTACT_FROM`: a sender address verified in Resend
-
-Messages always go to the address in `app/data/contact.ts`. A confirmation means that Resend accepted the message. The limit of five messages a minute applies to each server instance.
+Without credentials, the form opens a prefilled draft in the visitor’s email app. To send from the site, set `RESEND_API_KEY` and `CONTACT_FROM` (a sender address verified in Resend) in `.env.local` or your hosting settings.
