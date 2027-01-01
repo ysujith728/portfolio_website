@@ -24,17 +24,25 @@ function External({ href, children, className = "link" }: { href: string; childr
   return <a className={className} href={href} target="_blank" rel="noopener noreferrer">{children} <ArrowUpRight size={17} aria-hidden="true" /></a>;
 }
 
-function Details({ project, skipMine = false }: { project: Project; skipMine?: boolean }) {
+function Specs({ project }: { project: Project }) {
   return (
     <>
-      {!skipMine && <><h3>What I did</h3>
-        <ul>{project.mine.map(item => <li key={item}>{item}</li>)}</ul></>}
-      {project.how && <><h3>How it works</h3>
+      <p className="tech">{project.stack.join(", ")}</p>
+      <ul>{project.points.map(item => <li key={item}>{item}</li>)}</ul>
+      <h3>Concepts used</h3>
+      <ul className="concepts">{project.concepts.map(item => <li key={item}>{item}</li>)}</ul>
+    </>
+  );
+}
+
+function Details({ project }: { project: Project }) {
+  return (
+    <>
+      {project.how && <><h3>Design decisions</h3>
         <ul>{project.how.map(({ text, file }) => <li key={text}>{text} {file && <a href={`${project.repo}/blob/main/${file}`} target="_blank" rel="noopener noreferrer">See {file.split("/").at(-1)}</a>}</li>)}</ul></>}
       {project.results && <><h3>Measured</h3>
         <ul>{project.results.map(item => <li key={item.label}><strong>{item.value}</strong> {item.label}. {item.note}.</li>)}</ul></>}
       <h3>Limits</h3><p>{project.limits}</p>
-      <h3>Built with</h3><p>{project.stack.join(", ")}</p>
     </>
   );
 }
@@ -47,15 +55,15 @@ function ProjectSheet({ id, children }: { id: string; children: ReactNode }) {
       <p className="lead">{project.summary}</p>
       <p className="meta">{project.team}, {project.when}. {project.status}.</p>
       {children}
-      <h3>My part</h3>
-      <ul>{project.mine.map(item => <li key={item}>{item}</li>)}</ul>
+      <h3>About the project</h3>
+      <Specs project={project} />
       <div className="row">
         {project.repo && <External className="button" href={project.repo}>View code</External>}
         {project.live && <External href={project.live.url}>{project.live.label}</External>}
       </div>
       <details><summary>Read the case study</summary>
         {project.image && <Image {...project.image} alt={project.image.alt} sizes="(max-width: 860px) 92vw, 540px" />}
-        <Details project={project} skipMine />
+        <Details project={project} />
       </details>
     </section>
   );
@@ -137,6 +145,7 @@ export default function Home() {
                 <summary><strong>{project.title}</strong><span>{project.summary}</span></summary>
                 {project.image && <Image {...project.image} alt={project.image.alt} sizes="(max-width: 860px) 92vw, 540px" />}
                 <p className="meta">{project.team}, {project.when}. {project.status}.</p>
+                <Specs project={project} />
                 <Details project={project} />
                 {project.repo && <External href={project.repo}>View code</External>}
               </details>

@@ -7,8 +7,9 @@ export interface Project {
   team: string;
   when: string;
   stack: string[];
-  /** Work the git history attributes to Sujith. */
-  mine: string[];
+  /** What the project is and how it is built, as on a résumé. */
+  points: string[];
+  concepts: string[];
   /** Mechanisms confirmed in source. `file` is a path in the repository. */
   how?: { text: string; file?: string }[];
   results?: { value: string; label: string; note: string }[];

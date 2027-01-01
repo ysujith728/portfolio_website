@@ -38,12 +38,13 @@ export function ResumeSection() {
           </div>)}
         </section>
         <section><h2>Projects</h2>
-          {RESUME_PROJECTS.map(({ id, points }) => {
+          {RESUME_PROJECTS.map(id => {
             const project = findProject(id)!;
             return <div className="entry" key={id}>
               <div><strong>{project.title}</strong>{project.repo && <a href={project.repo} target="_blank" rel="noopener noreferrer">GitHub</a>}</div>
-              <div><em>{project.stack.join(", ")}</em></div>
-              <ul>{points.map(point => <li key={point}>{point}</li>)}</ul>
+              <div><em>{project.stack.join(", ")}</em><span>{project.team === "Solo" ? "Solo project" : "Team project"}</span></div>
+              <ul>{project.points.map(point => <li key={point}>{point}</li>)}</ul>
+              <p><strong>Concepts:</strong> {project.concepts.join(", ")}</p>
             </div>;
           })}
         </section>

@@ -66,6 +66,11 @@ h1 { font-size: clamp(38px, 5vw, 82px); line-height: .98; letter-spacing: -.035e
 .meta, .sheet-card small { color: var(--soft); font-size: 15px; }
 .sheet-card ul { list-style: disc; padding-left: 1.15em; }
 .sheet-card li + li { margin-top: 5px; }
+.tech { font-weight: 620; }
+.tech + ul, .stack .tech { margin-top: 8px; }
+.sheet-card .concepts { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 10px; padding: 0; list-style: none; }
+.concepts li { padding: 4px 12px; border-radius: 8px; background: #eef0f4; font-size: 15px; font-weight: 550; }
+.sheet-card .concepts li + li { margin: 0; }
 .sheet-card li a { text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
 .sheet-card img { width: 100%; height: auto; border-radius: 12px; margin-block: 14px; }
 details h3 { margin-top: 18px; }

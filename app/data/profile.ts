@@ -53,20 +53,5 @@ export const COURSES = [
 
 export const AWARDS = [{ name: "Top 500, Amazon ML Challenge", when: "2026" }];
 
-/** Project wording for the résumé view, limited to work the repositories support. */
-export const RESUME_PROJECTS = [
-  { id: "globeradio", points: [
-    "Worked in a team on a full-stack radio app with a React and TypeScript frontend, a Node.js and Express backend and Prisma ORM.",
-    "Designed the listening-session model and built the REST endpoints that record and summarise listening history.",
-    "Connected session tracking to the player and replaced placeholder dashboard figures with real data.",
-  ] },
-  { id: "medix-ai", points: [
-    "Worked in a team on an AI-powered medical learning platform that connects Google’s Gemini 2.5 Flash to an Express REST API.",
-    "The platform includes adaptive quizzes and a 3D anatomy viewer, with profiles and study history stored in Supabase PostgreSQL through Prisma.",
-  ] },
-  { id: "nyc-taxi-insight-agent", points: [
-    "Built a multi-tool backend with a team that answers natural-language questions about NYC taxi trip data.",
-    "Used DuckDB and SQL to query Parquet datasets, with a guard that accepts read queries only.",
-    "Developed the FastAPI and Pydantic endpoints, with logging and an evaluation script.",
-  ] },
-];
+/** Projects shown on the résumé. Their wording comes from projects.ts. */
+export const RESUME_PROJECTS = ["globeradio", "medix-ai", "nyc-taxi-insight-agent"];

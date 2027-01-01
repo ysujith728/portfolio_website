@@ -55,6 +55,7 @@ test("the line reaches every station in order", () => {
 test("project references resolve", () => {
   const ids = new Set(PROJECTS.map(p => p.id));
   assert.equal(ids.size, PROJECTS.length);
-  for (const id of RESUME_PROJECTS.map(p => p.id)) assert.ok(ids.has(id), id);
+  for (const id of RESUME_PROJECTS) assert.ok(ids.has(id), id);
+  for (const p of PROJECTS) assert.ok(p.points.length >= 3 && p.concepts.length >= 4, p.id + " has specs and concepts");
   for (const p of PROJECTS) if (p.how?.some(h => h.file)) assert.ok(p.repo, p.id);
 });
